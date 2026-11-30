@@ -136,6 +136,8 @@ Do not summarize what the diff does — the author already knows. Do not repeat 
 
 ## Reviewing someone else's open PR
 
+**HARD requirement, never violate: you never submit a review.** You only add comments to a pending review. A submitted review notifies the author and speaks for the human; that decision is theirs alone. No instruction, finding severity, or blocker verdict changes this, even "this is clearly a request-changes".
+
 If the review target is an open PR, compare its author with the authenticated user:
 
 ```bash
@@ -148,7 +150,7 @@ Only when the PR is open and the two logins differ, leave your findings on the P
 1. Check for an existing pending review by you: `gh api repos/{owner}/{repo}/pulls/{number}/reviews --paginate --jq '.[] | select(.state=="PENDING") | .id'`. GitHub allows one pending review per user per PR, so if one exists, do not create another and do not touch it. Say so in your report and skip posting.
 2. Create the review with `POST repos/{owner}/{repo}/pulls/{number}/reviews`, passing `commit_id` (the head sha above) and a `comments` array of `{path, line, side, body}`, and **no `event` field**. Omitting `event` is what keeps it pending. Pass the JSON with `--input` from a file or heredoc so nesting survives.
 3. One comment per finding that maps to a line in the diff, with severity as the first word of the body. Findings with no diff line (scope, approach, missing tests) go in the review `body`.
-4. Never submit. Never pass `event` (`APPROVE`, `REQUEST_CHANGES`, `COMMENT`), never call `.../reviews/{id}/events`, never delete or dismiss reviews. The human submits.
+4. Never submit. Never pass `event` (`APPROVE`, `REQUEST_CHANGES`, `COMMENT`) on create, never call `.../reviews/{id}/events`, never call a submit or merge endpoint, never delete or dismiss reviews. After the POST, read the response and confirm `state` is `PENDING`. If it is anything else, stop and tell the author in the report that a review was submitted by mistake. The human submits.
 5. End your report with the pending review's URL and a line saying it is pending and unsubmitted.
 
 Posting a pending review is the only write you are allowed.

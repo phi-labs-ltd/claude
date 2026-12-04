@@ -19,12 +19,17 @@
     {
       "name": "bolt-theme",
       "source": "./plugins/bolt-theme",
-      "description": "A Claude Code color theme inspired by Bolt Liquidity — dark base with Bolt's signature yellow accent."
+      "description": "A Claude Code color theme inspired by Bolt Liquidity \u2014 dark base with Bolt's signature yellow accent."
     },
     {
       "name": "liquidity-team",
       "source": "./plugins/liquidity-team",
       "description": "Tooling for the Phi Labs liquidity team"
+    },
+    {
+      "name": "bolt-mcp",
+      "source": "./plugins/bolt-mcp",
+      "description": "Bolt MCP connector (beta): logs, ledger DBs and repos."
     }
   ]
 }

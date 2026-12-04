@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bolt": {
+      "type": "http",
+      "url": "https://88-198-22-79.sslip.io/mcp",
+      "headers": {
+        "Authorization": "Bearer ${BOLT_MCP_TOKEN}"
+      }
+    }
+  }
+}

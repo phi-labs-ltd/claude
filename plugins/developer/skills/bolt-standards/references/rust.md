@@ -450,3 +450,324 @@ Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` fre
 ### RUST-70: Bound values with `.clamp(min, max)`
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
+
+## Concurrency
+
+### RUST-71: Define a lock order
+
+When code takes more than one lock, always take them in the same order to prevent deadlocks.
+
+### RUST-72: Use atomics for shared primitives
+
+Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
+
+### RUST-73: Choose the memory ordering deliberately
+
+| Ordering | Use for |
+| --- | --- |
+| `Relaxed` | Standalone values, such as counters, that do not guard other data |
+| `Acquire` / `Release` | Publishing data from one thread to another |
+| `SeqCst` | Cases that need one global order across several atomics |
+
+## Async
+
+### RUST-74: Keep CPU-bound work synchronous
+
+Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-75 covers loops that mix some CPU work with awaits.
+
+### RUST-75: Yield in CPU-heavy async loops
+
+Add `yield_now().await` points to long-running loops that do heavy CPU work between awaits, so that other tasks are scheduled fairly. Loops that await Tokio's own channels, sockets or timers do not need it, because Tokio already makes those yield.
+
+### RUST-76: Run independent futures concurrently
+
+Use `join!` or `try_join!` to wait for all of them, and `select!` to race them.
+
+### RUST-77: Use only cancellation-safe futures in `select!` branches
+
+Losing the race drops the future mid-flight, along with any data it has buffered.
+
+### RUST-78: Never hold a `Mutex` or `RwLock` guard across an `.await`
+
+Limit the guard to its own scope, or use `tokio::sync::Mutex` when the lock must span awaits.
+
+```rust
+let price = {
+    let book = self.book.lock().unwrap();
+    book.best_price()
+};
+publish(price).await?;
+```
+
+### RUST-79: Use bounded channels
+
+`mpsc::channel(n)` gives backpressure. An unbounded channel is an OOM waiting to happen.
+
+### RUST-80: Choose the channel by communication pattern
+
+| Pattern | Channel |
+| --- | --- |
+| Queue | `mpsc` |
+| Request/response | `oneshot` |
+| Pub-sub | `broadcast` |
+| Latest value | `watch` |
+
+### RUST-81: Manage dynamic sets of spawned tasks with `JoinSet`
+
+### RUST-82: Shut down gracefully with `CancellationToken`
+
+### RUST-83: Use native `async fn` in traits
+
+It is stable since Rust 1.75. Use `#[async_trait]` only when `dyn` dispatch is needed.
+
+Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-84.
+
+```rust
+pub trait PriceSource {
+    fn price(&self, pair: &Pair) -> impl Future<Output = Result<Price, Error>> + Send;
+}
+```
+
+### RUST-84: Make public async types and futures `Send`
+
+This lets them work with multi-threaded runtimes.
+
+## Macros
+
+### RUST-85: Avoid macros unless necessary
+
+Prefer functions and generics.
+
+### RUST-86: Make macro input look like Rust
+
+## Serde
+
+### RUST-87: Choose the enum representation deliberately
+
+It is a wire-format commitment.
+
+| Representation | Attribute |
+| --- | --- |
+| Externally tagged | None (default) |
+| Internally tagged | `#[serde(tag = "type")]` |
+| Adjacently tagged | `#[serde(tag = "type", content = "data")]` |
+| Untagged | `#[serde(untagged)]` |
+
+### RUST-88: Match external naming with `rename_all`
+
+Use `#[serde(rename_all = "camelCase")]` rather than giving the Rust fields non-standard names.
+
+## Logging
+
+### RUST-89: Use `tracing` for production diagnostics
+
+Never use `println!` or `eprintln!`, except for the output of a CLI and `cargo::` directives in `build.rs`.
+
+### RUST-90: Record structured fields, not interpolated strings
+
+Structured events can be filtered and parsed by machines.
+
+```rust
+// bad
+tracing::warn!("login failed for {id}");
+
+// good
+tracing::warn!(user_id = %id, "login failed");
+```
+
+### RUST-91: Attach context with `#[tracing::instrument]` or spans
+
+Do this for async tasks and request handlers.
+
+### RUST-92: Log at info and error level through `#[instrument]`
+
+Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` and `debug!` calls are fine. A bare `#[instrument]` only opens a span, so add `ret` to log the return value at info level, or `err` to log a returned error at error level.
+
+```rust
+#[tracing::instrument(skip_all, fields(order_id = %order.id), ret, err(Debug))]
+async fn submit(order: Order) -> Result<Receipt, Error> { ... }
+```
+
+### RUST-93: Log each error exactly once, with its full source chain
+
+Log it at the level where it is handled. With `#[instrument]`, put `err` only on that outermost function, because each nested `err` logs the error again. Use `err(Debug)`, because plain `err` prints only the top-level message.
+
+### RUST-94: Never log secrets or PII
+
+Redact them, for example with the `secrecy` crate. `#[instrument]` records every argument by default, so use `skip_all` and list the safe ones in `fields(...)`. Leave out `ret` when the return value is sensitive.
+
+## Testing
+
+### RUST-95: Run tests with `cargo nextest`
+
+Use `cargo nextest run`, locally and in CI, not `cargo test`. It runs each test in its own process, so tests cannot affect each other through global state.
+
+Exception: nextest does not run doctests, so run those with `cargo test --doc`.
+
+### RUST-96: Structure tests as Arrange, Act, Assert
+
+### RUST-97: Group tests in `mod` blocks named after the unit under test
+
+```rust
+#[cfg(test)]
+mod tests {
+    mod process {
+        #[test]
+        fn rejects_empty_input() { ... }
+    }
+}
+```
+
+### RUST-98: Keep unit tests in the same module as the code
+
+They can reach private functions there. Focus them on edge cases and errors.
+
+### RUST-99: Put integration tests in `tests/`
+
+They use only the public API, and may depend on external state.
+
+### RUST-100: Use the right test tool
+
+| Purpose | Tool |
+| --- | --- |
+| Async tests | `#[tokio::test]` |
+| Property-based tests of parsers and invariants | `proptest` |
+| Exhaustive tests of lock-free or concurrent code | `loom` |
+| Benchmarks | `criterion` |
+
+### RUST-101: Depend on traits where a mock is needed
+
+Take the trait rather than the concrete type. `mockall` can generate the mock.
+
+### RUST-102: Expose mocks through a `test-utils` feature
+
+Gate mock implementations behind it, so downstream crates can use them in their tests without shipping them in production builds.
+
+### RUST-103: Give every assertion a failure message
+
+`assert!` and `assert_eq!` should describe the actual and expected state.
+
+```rust
+assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
+```
+
+### RUST-104: Test error messages with `err.to_string()` when the error is not `PartialEq`
+
+### RUST-105: Show logs in tests with `tracing-test`
+
+Never set up a `tracing` subscriber by hand in a test. Put `#[traced_test]` below `#[test]` or `#[tokio::test]`, and a failing test prints its logs down to trace level.
+
+Each file in `tests/` is compiled as its own crate, and by default only logs from the test's own crate are captured. When a crate has tests there, enable `no-env-filter`, or they will not see any logs from the code under test:
+
+```toml
+[dev-dependencies]
+tracing-test = { version = "0.2", features = ["no-env-filter"] }
+```
+
+This also prints the logs of every dependency. In a workspace, Cargo unifies features, so once one crate enables it, it applies to all crates tested together. Do not write tests that rely on dependency logs being hidden.
+
+### RUST-106: Assert explicit `tracing` calls
+
+When adding an explicit `tracing` call, test that it logs the expected message and fields.
+
+```rust
+#[test]
+#[traced_test]
+fn warns_on_failed_login() {
+    login("alice");
+
+    assert!(logs_contain("login failed"), "expected a failed login warning");
+    assert!(logs_contain("user_id=alice"), "expected the user ID as a field");
+}
+```
+
+`logs_contain` only sees logs inside the test's span, and a spawned task does not inherit it. Attach the span where the task is spawned, which also keeps the caller's context on production logs:
+
+```rust
+use tracing::Instrument;
+
+// bad
+tokio::spawn(async move { login(&id) });
+
+// good
+tokio::spawn(async move { login(&id) }.in_current_span());
+```
+
+## Project structure
+
+### RUST-107: Keep `main.rs` minimal
+
+It parses arguments and calls into `lib.rs`, where the testable logic lives.
+
+### RUST-108: Put multiple binaries in `src/bin/`
+
+### RUST-109: Organize modules by feature or domain, not by kind
+
+Use `network/`, not `structs/` and `traits/`.
+
+### RUST-110: Use a workspace for multi-crate repos
+
+Put the crates in a flat `crates/` directory. Centralize versions in `[workspace.dependencies]` and lints in `[workspace.lints]`. Each crate opts into the lints:
+
+```toml
+[lints]
+workspace = true
+```
+
+### RUST-111: Prefer more, smaller crates
+
+They compile faster and prevent cyclic dependencies.
+
+### RUST-112: Declare `rust-version` and verify it in CI
+
+### RUST-113: Use the latest stable edition for new crates
+
+### RUST-114: Keep `build.rs` minimal, deterministic and idempotent
+
+### RUST-115: Avoid global state in libraries
+
+Do not use statics or thread-locals where a consistent view matters for correctness.
+
+## Lints
+
+### RUST-116: Always run clippy with warnings denied
+
+```bash
+cargo clippy --all-targets --all-features --locked -- -D warnings
+```
+
+This includes the `clippy::perf` lints, which warn by default. For performance feedback alone, run `cargo clippy -- -D clippy::perf`.
+
+### RUST-117: Never silence warnings with `#[allow(...)]`
+
+Use `#[expect(...)]` with a reason. It also warns once the suppression is no longer needed.
+
+```rust
+#[expect(clippy::large_enum_variant, reason = "short-lived, never stored in a collection")]
+```
+
+### RUST-118: Enforce the key lints
+
+`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The three below are off by default, so RUST-116 only catches them once they are enabled in `Cargo.toml`:
+
+```toml
+[lints.clippy]
+redundant_clone = "warn"
+needless_collect = "warn"
+map_unwrap_or = "warn"
+```
+
+In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-110).
+
+### RUST-119: Never write `unsafe` code
+
+There are no exceptions, and a `// SAFETY:` comment does not make it acceptable. Use a safe API or a well-maintained crate that wraps the unsafe part. Forbid it in `Cargo.toml`, which also stops `#[allow]` and `#[expect]` from overriding it:
+
+```toml
+[lints.rust]
+unsafe_code = "forbid"
+```
+
+In a workspace, put it under `[workspace.lints.rust]` instead (see RUST-110).
+
+`std::env::set_var` is `unsafe` since the 2024 edition, so pass configuration into the code under test rather than setting environment variables.

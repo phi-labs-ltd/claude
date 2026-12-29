@@ -17,13 +17,16 @@ Do not add comments that narrate the current change ("now handles X") or label s
 
 Exceptions:
 
-- A `TODO` that follows GEN-3.
 - Protobuf, where comments are mandatory (see PROTO-56).
 - NatSpec on `external` and `public` Solidity functions, which ends up in the ABI documentation and block explorers.
 
 ### GEN-2: Do not keep commented-out code
 
-### GEN-3: Give every `TODO` an owner or a ticket
+### GEN-3: Do not write `TODO`s in code
+
+Code should not care about future features, which we may never build. This also covers `FIXME` and similar markers.
+
+Create a Linear ticket for the follow-up work instead, and link it and the PR to each other: the ticket in the PR description on GitHub, and the PR on the Linear ticket. If you cannot create the ticket, give the user its title and description.
 
 ### GEN-4: Use the language's own constructs
 

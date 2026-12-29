@@ -228,3 +228,104 @@ for row in response.rows() {
     ...
 }
 ```
+
+### GEN-19: Ask only for what you use
+
+A function or type takes the values and dependencies it works with directly, not a larger object it only digs through, such as the whole application state or config. Its signature then shows what it really depends on, and a test builds only that.
+
+A sign of a violation: a parameter that is only used to reach something inside it.
+
+```rust
+// bad
+fn quote(state: &AppState, pair: Pair) -> Quote {
+    let spread = state.config.pricing.spread;
+    ...
+}
+
+// good
+fn quote(spread: Bps, pair: Pair) -> Quote { ... }
+```
+
+### GEN-20: Do not branch on being under test
+
+Production code never asks whether it is running in a test, whether through `cfg!(test)`, an `is_test` flag or an environment check that skips a call. The path the test covers is then not the path that ships.
+
+To stop something from running in a test, pass in a different implementation (see GEN-8).
+
+Gating test helpers at compile time is fine (see RUST-123). So is a dry-run flag the user sets (see GEN-15).
+
+```rust
+// bad
+if !cfg!(test) {
+    client.submit(tx).await?;
+}
+
+// good
+submitter.submit(tx).await?;
+```
+
+### GEN-21: Reject invalid input, never correct it silently
+
+When an argument is out of range, return an error in Rust, abort in Move, or revert in Solidity. Replacing it with a valid value hides the caller's bug, and the wrong amount, price or deadline goes on to be used.
+
+```rust
+// bad
+let slippage = slippage.min(MAX_SLIPPAGE);
+
+// good
+if slippage > MAX_SLIPPAGE {
+    return Err(Error::SlippageTooHigh(slippage));
+}
+```
+
+### GEN-22: Do not compute expected values in tests
+
+Write a test's inputs and expected outputs as literals. No branching, and no expected value built from the inputs with arithmetic, `format!` or concatenation: the test can then carry the same mistake as the code, or one of its own.
+
+A loop over a table of literal cases is fine.
+
+```rust
+// bad
+assert_eq!(url(base, "orders"), format!("{base}/orders"), "expected the orders path");
+
+// good
+assert_eq!(
+    url("http://localhost:8080", "orders"),
+    "http://localhost:8080/orders",
+    "expected the orders path",
+);
+```
+
+### GEN-23: Write tests that can fail
+
+Every test asserts on a result it observed. Do not write a test that only calls the code, and do not let the failure path skip the assertion.
+
+```rust
+// bad
+if let Ok(quote) = quoter.quote(pair) {
+    assert_eq!(quote.price, dec!(1.3), "expected the quoted price");
+}
+
+// good
+let quote = quoter.quote(pair).expect("expected a quote for a listed pair");
+assert_eq!(quote.price, dec!(1.3), "expected the quoted price");
+```
+
+### GEN-24: Run the same tests against a fake and the real implementation
+
+Write the behavioural tests once, against the shared interface, and run them on both. A fake that is only ever tested through its users drifts from the real implementation, and their tests keep passing.
+
+The run against the real implementation may be an integration or on-chain test.
+
+```rust
+fn stores_and_reads_back(store: &impl OrderStore) { ... }
+
+#[test]
+fn fake_stores_and_reads_back() {
+    stores_and_reads_back(&FakeOrderStore::default());
+}
+```
+
+### GEN-25: Ship a bug fix with a test that fails without it
+
+Add the test at the lowest level that reproduces the bug. A bug found by an on-chain test gets a unit test where one can reproduce it, so the regression is caught in seconds.

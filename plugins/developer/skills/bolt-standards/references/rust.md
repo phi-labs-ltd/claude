@@ -87,6 +87,33 @@ Prefer `impl AsRef<Path>`, `impl Read` or `impl Write` to concrete types, and ta
 
 Setters are infallible and `#[must_use]`. Validate once, in `.build() -> Result<T, E>`.
 
+### RUST-125: Do no work in constructors
+
+`new`, `Default::default` and `build` only assign fields and validate them. They do no I/O: no file or environment reads, no network connection, no chain call, no `tokio::spawn`. Put that work in an explicit method such as `connect`, `load` or `run`.
+
+Take the parsed value, not the path or URL to read it from. A type whose constructor does work cannot be built in a unit test, and hides where it can fail or be cancelled.
+
+```rust
+// bad
+impl Feeder {
+    pub fn new(config_path: &Path) -> Result<Self, Error> {
+        let config = Config::load(config_path)?;
+        let client = block_on(Client::connect(&config.rpc_url))?;
+        tokio::spawn(poll(client.clone()));
+        Ok(Self { client })
+    }
+}
+
+// good
+impl Feeder {
+    pub fn new(client: Client) -> Self {
+        Self { client }
+    }
+
+    pub async fn run(&self, cancel: CancellationToken) -> Result<(), Error> { ... }
+}
+```
+
 ### RUST-10: Mark `#[must_use]` where ignoring the result is likely a bug
 
 This applies to both functions and types.
@@ -230,6 +257,41 @@ let cached = cache
     .read(key)
     .inspect_err(|e| tracing::warn!(error = ?e, "cache read failed, recomputing"))
     .ok();
+```
+
+### RUST-126: Change state only after every fallible step has succeeded
+
+In a function that can fail, do the fallible work into local variables first, then update `&mut self` or the caller's value. Do not put a `?` or an `.await` that can fail between two updates of the same state. On `Err`, the state is then exactly as it was.
+
+Move and Solidity roll back on an abort or revert. A Rust service does not, so a half-updated book, nonce or balance silently diverges from the chain.
+
+```rust
+// bad
+self.balance -= amount;
+let fee = self.fees.quote(amount)?;
+self.pending.push(Transfer::new(amount, fee));
+
+// good
+let fee = self.fees.quote(amount)?;
+self.balance -= amount;
+self.pending.push(Transfer::new(amount, fee));
+```
+
+### RUST-127: Never discard an error silently
+
+Do not drop a `Result` with `let _ =`, a bare `.ok()` or `.unwrap_or_default()`. Propagate it, or log it where it is handled (see RUST-38). A swallowed error leaves the service running on state it wrongly believes changed.
+
+```rust
+// bad
+let _ = client.submit(tx).await;
+let depth = book.depth().unwrap_or_default();
+
+// good
+client.submit(tx).await?;
+let depth = book
+    .depth()
+    .inspect_err(|e| tracing::warn!(error = ?e, "depth unavailable, using zero"))
+    .unwrap_or_default();
 ```
 
 ### RUST-39: Make async errors `Send + Sync + 'static`
@@ -379,6 +441,19 @@ Use `VecDeque` for queues and deques. Avoid `LinkedList`.
 | Sorted keys or range queries | `BTreeMap` |
 | Insertion order | `IndexMap` (from the `indexmap` crate) |
 
+### RUST-128: Never depend on the iteration order of a `HashMap` or `HashSet`
+
+The order changes from one process to the next. Do not let output, a test assertion, a hash, a signature or the contents of a transaction depend on it. Sort the items first, or use a `BTreeMap` or `IndexMap`.
+
+```rust
+// bad
+let ids: Vec<_> = orders.keys().collect();
+
+// good
+let mut ids: Vec<_> = orders.keys().collect();
+ids.sort_unstable();
+```
+
 ### RUST-57: Use sets for membership tests and deduplication
 
 Use `HashSet` or `BTreeSet`, not a linear `Vec::contains`.
@@ -452,6 +527,8 @@ Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` fre
 ### RUST-70: Bound values with `.clamp(min, max)`
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
+
+Clamp values the code computed. Do not clamp a caller's argument to make it valid (see GEN-21).
 
 ## Concurrency
 
@@ -810,6 +887,31 @@ They compile faster and prevent cyclic dependencies.
 ### RUST-115: Avoid global state in libraries
 
 Do not use statics or thread-locals where a consistent view matters for correctness.
+
+### RUST-124: Pass collaborators in, never read them from a global
+
+A function or type receives its clients, stores, signers and config as parameters or fields. It never reads them from a `static`, `OnceLock`, `LazyLock`, `lazy_static!` or thread-local. This applies to services as well as libraries.
+
+A global cannot be swapped for a fake (see GEN-8), and nothing in a signature shows that the code behind it can sign or send a transaction.
+
+Exceptions:
+
+- One-way sinks that the code only writes to: `tracing` and metrics.
+- Constant data, such as a compiled regex or a lookup table.
+
+```rust
+// bad
+static CLIENT: OnceLock<SuiClient> = OnceLock::new();
+
+async fn submit(tx: Transaction) -> Result<Digest, Error> {
+    CLIENT.get().ok_or(Error::NotConnected)?.execute(tx).await
+}
+
+// good
+async fn submit(client: &SuiClient, tx: Transaction) -> Result<Digest, Error> {
+    client.execute(tx).await
+}
+```
 
 ## Lints
 

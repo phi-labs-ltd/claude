@@ -31,3 +31,25 @@ Create a Linear ticket for the follow-up work instead, and link it and the PR to
 ### GEN-4: Use the language's own constructs
 
 Where the language has a standard trait, interface or construct for the job, use it instead of a bespoke equivalent. Readers already know how the standard one behaves.
+
+### GEN-5: Do not write change-detector tests
+
+A test must not recompute its expected value with the same formula, constants or private fields as the code under test. If the production line is `x * factor / 10000`, then `assert_eq!(out, x * factor / 10000)` catches nothing and breaks on every refactor. Do one of these instead:
+
+- Pin the output to a hard-coded literal for fixed inputs.
+- Assert a behavioural property: monotonicity, boundedness, invariance under an orthogonal change, or continuity at a boundary.
+
+Reading back a private field and re-running the same transform on it is the same mistake. Assert the observable output, not the internal state.
+
+```rust
+// bad
+assert_eq!(bid_out, bid * factor / dec!(10000));
+assert_eq!(vol, state.sigma_sq_fast.sqrt());
+
+// good
+assert_eq!(bid_out, dec!(2.4955));
+```
+
+### GEN-6: Use Conventional Commits
+
+Start the commit title with a type, such as `feat:`, `fix:`, `build:` or `chore:`.

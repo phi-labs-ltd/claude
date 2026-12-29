@@ -415,6 +415,18 @@ Use these instead of `Vec<T>` or `String`, which carry spare capacity that is ne
 
 ## Numbers
 
+### RUST-115: Use `rust_decimal` for decimal arithmetic
+
+Always use `Decimal`, not floating point, so results are exact to the digit. Its plain operators panic on overflow and division by zero, so RUST-64 applies to it too. RUST-66 and RUST-67 cover floats that a third-party API forces on us.
+
+```rust
+// bad
+let fee = amount * 0.0025_f64;
+
+// good
+let fee = amount.checked_mul(dec!(0.0025)).ok_or(Error::Overflow)?;
+```
+
 ### RUST-64: Handle overflow explicitly
 
 Where arithmetic can exceed its bounds, use `checked_*`, `saturating_*`, `wrapping_*` or `overflowing_*`. Never rely on the overflow panic, which only debug builds have by default.
@@ -619,9 +631,9 @@ They use only the public API, and may depend on external state.
 
 Take the trait rather than the concrete type. `mockall` can generate the mock.
 
-### RUST-100: Test meaningful behaviour
+### RUST-100: Expose mocks through a `test-utils` feature
 
-Never write tautological tests that restate the definition of the code under test.
+Gate mock implementations behind it, so downstream crates can use them in their tests without shipping them in production builds.
 
 ### RUST-101: Give every assertion a failure message
 

@@ -637,7 +637,7 @@ They use only the public API, and may depend on external state.
 
 ### RUST-101: Depend on traits where a mock is needed
 
-Take the trait rather than the concrete type. `mockall` can generate the mock.
+Take the trait rather than the concrete type. `mockall` can generate the mock. Use a mock only where GEN-8 and GEN-9 allow one.
 
 ### RUST-102: Expose mocks through a `test-utils` feature
 
@@ -649,6 +649,31 @@ Gate mock implementations behind it, so downstream crates can use them in their 
 
 ```rust
 assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
+```
+
+### RUST-120: Build unit test inputs with `TestSample`
+
+Create inputs with `TestSample::sample()` from `bolt-sdk-testing`, then override the fields the test is about with `with_*` setters. The test body then shows every value its assertions depend on, and the fields it does not care about keep their sample values.
+
+Never assert on a value that only the sample sets. If the assertion needs it, set it in the test.
+
+A type used this way needs both:
+
+- An `impl TestSample`, with values that follow GEN-7.
+- `with_*` setters, derived with `derive_setters` behind the `test-utils` feature (see RUST-102).
+
+```rust
+#[cfg_attr(feature = "test-utils", derive(Setters))]
+#[cfg_attr(feature = "test-utils", setters(prefix = "with_", into))]
+pub struct GrpcServerConfig { ... }
+
+// bad
+let config = GrpcServerConfig::sample();
+assert_eq!(server(&config).port(), 50051, "expected the configured port");
+
+// good
+let config = GrpcServerConfig::sample().with_port(50443u16);
+assert_eq!(server(&config).port(), 50443, "expected the configured port");
 ```
 
 ### RUST-104: Test error messages with `err.to_string()` when the error is not `PartialEq`

@@ -301,3 +301,84 @@ This lets them work with multi-threaded runtimes.
 ### RUST-44: Yield in long-running async loops
 
 Add `yield_now().await` points so that other tasks are scheduled fairly.
+
+## Collections and allocation
+
+### RUST-45: Pre-size collections
+
+Use `Vec::with_capacity(n)` or `HashMap::with_capacity(n)` when the size is known or can be estimated.
+
+### RUST-46: Reuse allocations
+
+- Call `.clear()` on a buffer and reuse it across loop iterations.
+- Use `x.clone_from(&src)` instead of `*x = src.clone()`.
+- Use `drain(..)` to empty a collection while keeping its capacity.
+
+### RUST-47: Avoid `format!` in hot paths
+
+Use a string literal when the text is static, or `write!` into an existing buffer.
+
+### RUST-48: Use the `Entry` API
+
+It does one lookup instead of the two needed by `contains_key` followed by `insert`.
+
+```rust
+// bad
+if !books.contains_key(&pair) {
+    books.insert(pair, Book::new());
+}
+
+// good
+books.entry(pair).or_insert_with(Book::new);
+```
+
+### RUST-49: Store frequently read immutable data as `Box<[T]>` or `Arc<str>`
+
+Use these instead of `Vec<T>` or `String`, which carry spare capacity that is never used.
+
+### RUST-50: Default to `Vec` for sequences
+
+Use `VecDeque` for queues and deques. Avoid `LinkedList`.
+
+### RUST-51: Choose the map by access pattern
+
+| Need | Map |
+| --- | --- |
+| Fast, unordered access | `HashMap` |
+| Sorted keys or range queries | `BTreeMap` |
+| Insertion order | `IndexMap` (from the `indexmap` crate) |
+
+### RUST-52: Use sets for membership tests and deduplication
+
+Use `HashSet` or `BTreeSet`, not a linear `Vec::contains`.
+
+### RUST-53: Use `BinaryHeap` for priority queues and repeated max extraction
+
+## Clippy
+
+### RUST-54: Always run clippy with warnings denied
+
+```bash
+cargo clippy --all-targets --all-features --locked -- -D warnings
+```
+
+This includes the `clippy::perf` lints, which warn by default. For performance feedback alone, run `cargo clippy -- -D clippy::perf`.
+
+### RUST-55: Never silence warnings with `#[allow(...)]`
+
+Use `#[expect(...)]` with a reason. It also warns once the suppression is no longer needed.
+
+```rust
+#[expect(clippy::large_enum_variant, reason = "short-lived, never stored in a collection")]
+```
+
+### RUST-56: Enforce the key lints
+
+`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The others are off by default, so RUST-54 only catches them once they are enabled in `Cargo.toml`:
+
+```toml
+[lints.clippy]
+redundant_clone = "warn"
+needless_collect = "warn"
+map_unwrap_or = "warn"
+```

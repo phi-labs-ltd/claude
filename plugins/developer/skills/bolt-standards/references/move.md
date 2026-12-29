@@ -91,7 +91,7 @@ const ENotAuthorized: vector<u8> = b"Caller is not authorized";
 #[error]
 const EMaxLevelReached: vector<u8> = b"Player is already at max level";
 
-public struct AdminCap has key, store { id: UID }
+public struct AdminCap has key { id: UID }
 
 public struct Player has key, store { id: UID, username: String, xp: u64, level: u64 }
 
@@ -176,7 +176,7 @@ public struct ConfigKey() has copy, drop, store;
 
 ### MOVE-12: Do not add `store` to objects that need custom transfer rules
 
-Once an object has `store`, any module can call `public_transfer` on it, which bypasses your enforcement logic permanently.
+Once an object has `store`, any module can call `public_transfer` on it, which bypasses your enforcement logic permanently. This includes admin capabilities: give `AdminCap` only `key`, so that only its own module can transfer it.
 
 ### MOVE-13: Do not use `VecMap` for large collections
 

@@ -8,6 +8,170 @@ These rules target Sui Move. When the Sui documentation MCP server (https://sui.
 
 Use the ecosystem's established patterns for access control, capability passing and error codes rather than inventing a local scheme.
 
+## Functions
+
+### MOVE-26: Never use `public entry`
+
+Make a function `public`, so other modules and PTBs can compose it, or `entry`, for a transaction endpoint only.
+
+Use `entry` only for convenience endpoints that are intentionally not composable, such as a wrapper that calls a `public` function and transfers the result to the sender. Exception: a function that takes `Random` must be `entry`, because the compiler rejects it as `public`.
+
+```move
+// bad
+public entry fun do_something() { }
+
+// good
+public fun mint(ctx: &mut TxContext): NFT { }
+entry fun mint_and_keep(ctx: &mut TxContext) { }
+```
+
+### MOVE-27: Return objects instead of transferring them internally
+
+A `public` function returns its result, so the caller in a PTB decides what to do with it. If a convenience endpoint is needed, add a separate `entry` wrapper.
+
+```move
+// bad
+public fun mint_and_transfer(ctx: &mut TxContext) {
+    let nft = NFT { id: object::new(ctx) };
+    transfer::transfer(nft, ctx.sender());
+}
+
+// good
+public fun mint(ctx: &mut TxContext): NFT {
+    NFT { id: object::new(ctx) }
+}
+
+entry fun mint_and_keep(ctx: &mut TxContext) {
+    let nft = mint(ctx);
+    transfer::transfer(nft, ctx.sender());
+}
+```
+
+### MOVE-28: Order parameters consistently
+
+1. Objects, starting with the primary object being acted on
+2. Capabilities, such as `AdminCap`
+3. Primitive values, such as amounts, flags and addresses
+4. `Clock`, the exception to objects coming first
+5. `ctx: &mut TxContext`, always last
+
+```move
+// bad
+public fun authorize_action(
+    cap: &AdminCap,
+    value: u8,
+    clock: &Clock,
+    app: &mut App,
+    ctx: &mut TxContext,
+) { }
+
+// good
+public fun authorize_action(
+    app: &mut App,
+    cap: &AdminCap,
+    value: u8,
+    clock: &Clock,
+    ctx: &mut TxContext,
+) { }
+```
+
+## Naming
+
+This module follows all the naming rules below:
+
+```move
+module my_pkg::game;
+
+use std::string::String;
+
+const MAX_LEVEL: u64 = 100;
+
+#[error]
+const ENotAuthorized: vector<u8> = b"Caller is not authorized";
+#[error]
+const EMaxLevelReached: vector<u8> = b"Player is already at max level";
+
+public struct AdminCap has key, store { id: UID }
+
+public struct Player has key, store { id: UID, username: String, xp: u64, level: u64 }
+
+public struct InventoryKey(String) has copy, drop, store;
+
+public struct XpEarned has copy, drop { player: ID, amount: u64 }
+public struct LeveledUp has copy, drop { player: ID, new_level: u64 }
+
+public fun username(p: &Player): String { p.username }
+public fun xp(p: &Player): u64 { p.xp }
+public fun level(p: &Player): u64 { p.level }
+public fun xp_mut(p: &mut Player): &mut u64 { &mut p.xp }
+```
+
+### MOVE-29: Name error constants `E` plus PascalCase
+
+| Bad | Good |
+| --- | --- |
+| `NOT_AUTHORIZED` | `ENotAuthorized` |
+| `INSUFFICIENT_LIQUIDITY` | `EInsufficientLiquidity` |
+| `ROLE_MISSING` | `ERoleMissing` |
+
+### MOVE-30: Give errors a message with `#[error]`
+
+Default to an `#[error]` constant of type `vector<u8>`. If a message is not wanted, use `const EName: u64 = 0;`.
+
+### MOVE-31: Name getters after the field
+
+Do not use a `get_` prefix. Append `_mut` to a mutable getter.
+
+| Bad | Good |
+| --- | --- |
+| `get_xp()` | `xp()` |
+| `get_role_admin()` | `role_admin()` |
+| `get_xp_mut()` | `xp_mut()` |
+
+### MOVE-32: Name regular constants in `ALL_CAPS`
+
+Use `FEE_NUMERATOR`, not `feeNumerator`.
+
+### MOVE-33: End capability names with `Cap`
+
+Objects that are not capabilities stay plain nouns, such as `Pool`, `RoleRegistry` or `AccessControl`.
+
+| Bad | Good |
+| --- | --- |
+| `Admin` | `AdminCap` |
+| `GameAdmin` | `GameAdminCap` |
+| `MintAuthority` | `MintCap` |
+
+### MOVE-34: Name events in the past tense
+
+| Bad | Good |
+| --- | --- |
+| `CreatePool` | `PoolCreated` |
+| `AddLiquidity` | `LiquidityAdded` |
+| `RemoveLiquidity` | `LiquidityRemoved` |
+| `Swap` | `Swapped` |
+| `EarnXp` | `XpEarned` |
+| `LevelUp` | `LeveledUp` |
+| `GrantRole` | `RoleGranted` |
+| `RevokeRole` | `RoleRevoked` |
+
+### MOVE-35: Do not put `Potato` in hot potato names
+
+Use `FlashLoanReceipt`, not `FlashLoanPotato`, and `Promise`, not `PromisePotato`.
+
+### MOVE-36: Use positional structs with a `Key` suffix as dynamic field keys
+
+Give them `copy, drop, store`.
+
+```move
+// bad
+public struct ItemSlot has copy, drop, store { name: String }
+
+// good
+public struct ItemKey(String) has copy, drop, store;
+public struct ConfigKey() has copy, drop, store;
+```
+
 ## Object design
 
 ### MOVE-12: Do not add `store` to objects that need custom transfer rules

@@ -10,24 +10,24 @@ Use the ecosystem's established patterns for access control, capability passing 
 
 ## Functions
 
-### MOVE-26: Never use `public entry`
+### MOVE-2: Never use `public entry`
 
 Make a function `public`, so other modules and PTBs can compose it, or `entry`, for a transaction endpoint only.
 
-Use `entry` only for convenience endpoints that are intentionally not composable, such as a wrapper that calls a `public` function and transfers the result to the sender. Exception: a function that takes `Random` must be `entry`, because the compiler rejects it as `public`.
+Use `entry` only for convenience endpoints that are intentionally not composable, such as the wrapper in MOVE-3. Exception: a function that takes `Random` must be `entry`, because the compiler rejects it as `public`.
 
 ```move
 // bad
 public entry fun do_something() { }
 
 // good
-public fun mint(ctx: &mut TxContext): NFT { }
-entry fun mint_and_keep(ctx: &mut TxContext) { }
+public fun do_something() { }
+entry fun do_something_and_keep(ctx: &mut TxContext) { }
 ```
 
-### MOVE-27: Return objects instead of transferring them internally
+### MOVE-3: Return objects instead of transferring them internally
 
-A `public` function returns its result, so the caller in a PTB decides what to do with it. If a convenience endpoint is needed, add a separate `entry` wrapper.
+A `public` function returns its result, so the caller decides what to do with it. If a convenience endpoint is needed, add a separate `entry` wrapper.
 
 ```move
 // bad
@@ -47,7 +47,7 @@ entry fun mint_and_keep(ctx: &mut TxContext) {
 }
 ```
 
-### MOVE-28: Order parameters consistently
+### MOVE-4: Order parameters consistently
 
 1. Objects, starting with the primary object being acted on
 2. Capabilities, such as `AdminCap`
@@ -106,7 +106,7 @@ public fun level(p: &Player): u64 { p.level }
 public fun xp_mut(p: &mut Player): &mut u64 { &mut p.xp }
 ```
 
-### MOVE-29: Name error constants `E` plus PascalCase
+### MOVE-5: Name error constants `E` plus PascalCase
 
 | Bad | Good |
 | --- | --- |
@@ -114,11 +114,11 @@ public fun xp_mut(p: &mut Player): &mut u64 { &mut p.xp }
 | `INSUFFICIENT_LIQUIDITY` | `EInsufficientLiquidity` |
 | `ROLE_MISSING` | `ERoleMissing` |
 
-### MOVE-30: Give errors a message with `#[error]`
+### MOVE-6: Give errors a message with `#[error]`
 
 Default to an `#[error]` constant of type `vector<u8>`. If a message is not wanted, use `const EName: u64 = 0;`.
 
-### MOVE-31: Name getters after the field
+### MOVE-7: Name getters after the field
 
 Do not use a `get_` prefix. Append `_mut` to a mutable getter.
 
@@ -128,11 +128,11 @@ Do not use a `get_` prefix. Append `_mut` to a mutable getter.
 | `get_role_admin()` | `role_admin()` |
 | `get_xp_mut()` | `xp_mut()` |
 
-### MOVE-32: Name regular constants in `ALL_CAPS`
+### MOVE-8: Name regular constants in `ALL_CAPS`
 
 Use `FEE_NUMERATOR`, not `feeNumerator`.
 
-### MOVE-33: End capability names with `Cap`
+### MOVE-9: End capability names with `Cap`
 
 Objects that are not capabilities stay plain nouns, such as `Pool`, `RoleRegistry` or `AccessControl`.
 
@@ -142,24 +142,21 @@ Objects that are not capabilities stay plain nouns, such as `Pool`, `RoleRegistr
 | `GameAdmin` | `GameAdminCap` |
 | `MintAuthority` | `MintCap` |
 
-### MOVE-34: Name events in the past tense
+### MOVE-10: Name events in the past tense
 
 | Bad | Good |
 | --- | --- |
 | `CreatePool` | `PoolCreated` |
 | `AddLiquidity` | `LiquidityAdded` |
-| `RemoveLiquidity` | `LiquidityRemoved` |
 | `Swap` | `Swapped` |
 | `EarnXp` | `XpEarned` |
-| `LevelUp` | `LeveledUp` |
 | `GrantRole` | `RoleGranted` |
-| `RevokeRole` | `RoleRevoked` |
 
-### MOVE-35: Do not put `Potato` in hot potato names
+### MOVE-11: Do not put `Potato` in hot potato names
 
 Use `FlashLoanReceipt`, not `FlashLoanPotato`, and `Promise`, not `PromisePotato`.
 
-### MOVE-36: Use positional structs with a `Key` suffix as dynamic field keys
+### MOVE-12: Use positional structs with a `Key` suffix as dynamic field keys
 
 Give them `copy, drop, store`.
 
@@ -174,33 +171,33 @@ public struct ConfigKey() has copy, drop, store;
 
 ## Object design
 
-### MOVE-12: Do not add `store` to objects that need custom transfer rules
+### MOVE-13: Do not add `store` to objects that need custom transfer rules
 
-Once an object has `store`, any module can call `public_transfer` on it, which bypasses your enforcement logic permanently. This includes admin capabilities: give `AdminCap` only `key`, so that only its own module can transfer it.
+Once an object has `store`, any module can call `public_transfer` on it, which bypasses your enforcement logic permanently. Give `AdminCap` only `key` too, so that only its own module can transfer it.
 
-### MOVE-13: Do not use `VecMap` for large collections
+### MOVE-14: Do not use `VecMap` for large collections
 
 It has O(n) lookup and is stored inline, so it quickly hits the 256 KB object size limit. Use `Table` or another collection backed by dynamic fields.
 
-### MOVE-14: Choose the dynamic field type by what it holds
+### MOVE-15: Choose the dynamic field type by what it holds
 
 Use `dynamic_object_field` when the child must stay queryable by ID in explorers. Use `dynamic_field` for plain values.
 
-### MOVE-15: Remove dynamic fields before deleting their parent object
+### MOVE-16: Remove dynamic fields before deleting their parent object
 
 Any field left behind becomes permanently inaccessible.
 
-### MOVE-16: Prefer immutable references on shared objects
+### MOVE-17: Prefer immutable references on shared objects
 
 Take `&T` rather than `&mut T` where possible, to maximize parallel execution.
 
 ## Display
 
-### MOVE-17: Use `sui::display_registry`, not `sui::display`
+### MOVE-18: Use `sui::display_registry`, not `sui::display`
 
 `sui::display` is the legacy V1 module. Existing V1 displays were moved to Display V2 by a system snapshot migration.
 
-### MOVE-18: Share the display after setting its fields
+### MOVE-19: Share the display after setting its fields
 
 Call `display_registry::share(display)`. A display that is not shared cannot be discovered.
 
@@ -208,7 +205,7 @@ Call `display_registry::share(display)`. A display that is not shared cannot be 
 
 These rules assume the 2024 edition.
 
-### MOVE-19: Use method syntax
+### MOVE-20: Use method syntax
 
 ```move
 // bad
@@ -234,7 +231,7 @@ Chain calls where it stays readable:
 let balance = payment.split(amount, ctx).into_balance();
 ```
 
-### MOVE-20: Use vector literals
+### MOVE-21: Use vector literals
 
 ```move
 // bad
@@ -245,7 +242,7 @@ vector::push_back(&mut v, 10);
 let mut v = vector[10];
 ```
 
-### MOVE-21: Use index syntax for collections
+### MOVE-22: Use index syntax for collections
 
 ```move
 // bad
@@ -257,7 +254,7 @@ let first = &v[0];
 let val = &map[&key];
 ```
 
-### MOVE-22: Use quoted string literals
+### MOVE-23: Use quoted string literals
 
 Do not use `string::utf8()` or convert a byte string. The expected type decides between `String` and `ascii::String`, so annotate it when it cannot be inferred. Otherwise the literal defaults to `vector<u8>` with a warning.
 
@@ -279,7 +276,7 @@ let s = bytes.to_string();
 let ascii = bytes.to_ascii_string();
 ```
 
-### MOVE-23: Use option macros
+### MOVE-24: Use option macros
 
 Do not pair `is_some` with `destroy_some`.
 
@@ -296,7 +293,7 @@ opt.do!(|value| call_function(value));
 let value = opt.destroy_or!(default);
 ```
 
-### MOVE-24: Use loop macros instead of manual counters
+### MOVE-25: Use loop macros instead of manual counters
 
 | Task | Macro |
 | --- | --- |
@@ -323,7 +320,7 @@ let sum = source.fold!(0, |acc, v| acc + v);
 let filtered = source.filter!(|e| e > 10);
 ```
 
-### MOVE-25: Ignore unused fields with `..` when destructuring
+### MOVE-26: Ignore unused fields with `..` when destructuring
 
 ```move
 // bad
@@ -335,11 +332,11 @@ let MyStruct { id, .. } = value;
 
 ## Test style
 
-### MOVE-2: Do not prefix tests with `test_` in `_tests` modules
+### MOVE-27: Do not prefix tests with `test_` in `_tests` modules
 
 The module name already says they are tests. Use descriptive names that read as statements, such as `owner_can_update_item`.
 
-### MOVE-3: Compare with `assert_eq!`, not `assert!`
+### MOVE-28: Compare with `assert_eq!`, not `assert!`
 
 `assert_eq!` shows both values on failure. Use plain `assert!` only for boolean conditions with nothing to compare.
 
@@ -355,7 +352,7 @@ assert!(is_valid);
 assert!(vec.length() > 0);
 ```
 
-### MOVE-4: Do not pass abort codes to `assert!` in tests
+### MOVE-29: Do not pass abort codes to `assert!` in tests
 
 A numeric code can match an application error code by accident and confuse debugging.
 
@@ -367,7 +364,7 @@ assert!(balance > 0, 1);
 assert!(balance > 0);
 ```
 
-### MOVE-5: Clean up test objects with `std::unit_test::destroy`
+### MOVE-30: Clean up test objects with `std::unit_test::destroy`
 
 Do not use `sui::test_utils::destroy`, which is deprecated, or custom functions such as `nft.destroy_for_testing()`.
 
@@ -380,7 +377,7 @@ destroy(app);
 
 ## Expected failures
 
-### MOVE-6: Merge `#[test]` and `#[expected_failure]` on one line
+### MOVE-31: Merge `#[test]` and `#[expected_failure]` on one line
 
 ```move
 // bad
@@ -393,7 +390,7 @@ fun invalid_input_aborts() { /* ... */ }
 fun invalid_input_aborts() { /* ... */ }
 ```
 
-### MOVE-7: Tie `abort_code` to the module that aborts
+### MOVE-32: Tie `abort_code` to the module that aborts
 
 Reference the constant from the aborting module, and the compiler infers `location` from it.
 
@@ -414,7 +411,7 @@ fun unauthorized_call_aborts() { /* ... */ }
 
 `location` takes a fully qualified module path (`my_package::app`), a bare name when a `use my_package::app;` alias is in scope, or `Self` for the current module.
 
-### MOVE-8: Skip cleanup in `expected_failure` tests
+### MOVE-33: Skip cleanup in `expected_failure` tests
 
 Code after the expected abort never runs, so do not call `.end()` or destroy objects there. End the test with a bare `abort`, which lets it leave values without `drop` unconsumed.
 
@@ -439,22 +436,11 @@ fun withdraw_more_than_balance_aborts() {
 
 ## Test context
 
-### MOVE-9: Use `tx_context::dummy()` for simple tests
+### MOVE-34: Use `tx_context::dummy()` for simple tests
 
-It is enough for pure functions, single operations, and anything that only needs a context to create objects.
+A full `test_scenario` is unnecessary overhead for pure functions, single operations, and anything that only needs a context to create objects.
 
 ```move
-// bad
-#[test]
-fun mint_returns_correct_value() {
-    let mut scenario = test_scenario::begin(@0xA);
-    let item = app::create_item(100, scenario.ctx());
-    assert_eq!(item.value(), 100);
-    destroy(item);
-    scenario.end();
-}
-
-// good
 #[test]
 fun mint_returns_correct_value() {
     let ctx = &mut tx_context::dummy();
@@ -464,7 +450,7 @@ fun mint_returns_correct_value() {
 }
 ```
 
-### MOVE-10: Use `test_scenario` for multi-transaction and authorization tests
+### MOVE-35: Use `test_scenario` for multi-transaction and authorization tests
 
 Use it for multiple transactions or senders, shared objects, transfers between addresses, `init` functions, and epoch or time manipulation.
 
@@ -479,7 +465,7 @@ Use it for multiple transactions or senders, shared objects, transfers between a
 | `scenario.has_most_recent_for_sender<T>()` | Check whether the sender has an object of type `T` |
 | `scenario.end()` | Finalize the scenario, required in tests that do not abort |
 
-Owned object, updated by its owner in a second transaction:
+Owned object, updated by its owner:
 
 ```move
 #[test]
@@ -498,7 +484,7 @@ fun owner_can_update_item() {
 }
 ```
 
-Unauthorized caller:
+Shared object, with an unauthorized caller:
 
 ```move
 #[test, expected_failure(abort_code = app::ENotOwner)]
@@ -515,25 +501,7 @@ fun non_owner_cannot_update_item() {
 }
 ```
 
-Shared object:
-
-```move
-#[test]
-fun shared_counter_increments() {
-    let mut scenario = test_scenario::begin(@0xA);
-    app::create_counter(scenario.ctx());
-
-    scenario.next_tx(@0xB);
-    let mut counter = scenario.take_shared<Counter>();
-    counter.increment();
-    assert_eq!(counter.value(), 1);
-    test_scenario::return_shared(counter);
-
-    scenario.end();
-}
-```
-
-### MOVE-11: Test `init` through a `#[test_only]` wrapper
+### MOVE-36: Test `init` through a `#[test_only]` wrapper
 
 `test_scenario::begin` does not run `init`, and tests cannot call it directly. Expose a helper such as `init_for_testing` from the module.
 

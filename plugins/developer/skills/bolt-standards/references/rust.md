@@ -596,6 +596,12 @@ Redact them, for example with the `secrecy` crate. `#[instrument]` records every
 
 ## Testing
 
+### RUST-118: Run tests with `cargo nextest`
+
+Use `cargo nextest run`, locally and in CI, not `cargo test`. It runs each test in its own process, so tests cannot affect each other through global state.
+
+Exception: nextest does not run doctests, so run those with `cargo test --doc`.
+
 ### RUST-94: Structure tests as Arrange, Act, Assert
 
 ### RUST-95: Group tests in `mod` blocks named after the unit under test
@@ -635,18 +641,13 @@ Take the trait rather than the concrete type. `mockall` can generate the mock.
 
 Gate mock implementations behind it, so downstream crates can use them in their tests without shipping them in production builds.
 
-### RUST-116: Show logs in tests with `test-log`
+### RUST-116: Show logs in tests with `tracing-test`
 
-Never set up a `tracing` subscriber by hand in a test. Use `#[test_log::test]`, or `#[test_log::test(tokio::test)]` for async tests, with the `trace` feature enabled:
+Never set up a `tracing` subscriber by hand in a test. Put `#[traced_test]` below `#[test]` or `#[tokio::test]`, and a failing test prints its logs down to trace level.
 
-```toml
-[dev-dependencies]
-test-log = { version = "0.2", features = ["trace"] }
-```
+It only captures logs from the test's own crate by default, so tests in `tests/` need the `no-env-filter` feature of `tracing-test`.
 
-To see trace logs, run `RUST_LOG=trace cargo test -- --nocapture`.
-
-### RUST-117: Assert explicit `tracing` calls with `tracing-test`
+### RUST-117: Assert explicit `tracing` calls
 
 When adding an explicit `tracing` call, test that it logs the expected message and fields.
 
@@ -661,9 +662,7 @@ fn warns_on_failed_login() {
 }
 ```
 
-- Use `#[traced_test]` instead of `#[test_log::test]` on these tests, not both. It prints the logs too.
-- Run the tests with `cargo nextest run`. Both crates install a global subscriber, so under `cargo test` they share a process and `#[traced_test]` can panic.
-- Tests in `tests/` need the `no-env-filter` feature of `tracing-test`, because it only captures logs from the test's own crate by default.
+`logs_contain` only sees logs inside the test's span, so attach spawned tasks to it with `.in_current_span()`.
 
 ### RUST-101: Give every assertion a failure message
 

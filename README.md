@@ -7,7 +7,7 @@ Claude Code plugins by and for Phi Labs Ltd.
 | Plugin | Ships | Description |
 | --- | --- | --- |
 | [`personalities`](./plugins/personalities) | Output styles | Different voices for Claude. Currently: **Crypto Bro**. |
-| [`developer`](./plugins/developer) | Agents, skills | Developer tooling. Currently: the **`second-set-of-eyes`** review agent and the **`karpathy`** engineering-discipline skill. |
+| [`developer`](./plugins/developer) | Agents, skills | Developer tooling. Currently: the **`second-set-of-eyes`** review agent, the **`karpathy`** engineering-discipline skill, and the **`bolt-standards`** code-conventions skill. |
 | [`bolt-theme`](./plugins/bolt-theme) | Theme | A dark color theme with Bolt Liquidity's signature yellow accent. |
 | [`liquidity-team`](./plugins/liquidity-team) | Skills | Tooling for the liquidity team. |
 
@@ -45,6 +45,7 @@ Pick a voice with `/config` → **Output style** → **personalities:crypto-bro*
 #### Skills
 
 - **`karpathy`** — an engineering-discipline skill (think before coding, simplicity first, surgical changes, goal-driven execution). Loads automatically on non-trivial code tasks.
+- **`bolt-standards`** — the code conventions every Bolt repo must follow, with one rules file per language (Rust, Protobuf, Solidity, Move) plus general rules. Loads when writing or reviewing code in those languages. To add a rule, edit the matching file in [`references/`](./plugins/developer/skills/bolt-standards/references).
 
 ### `bolt-theme`
 

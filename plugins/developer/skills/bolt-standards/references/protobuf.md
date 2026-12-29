@@ -210,13 +210,13 @@ It is undefined.
 
 ### PROTO-34: Prefer the standard `google.protobuf` types
 
-| Type | Use for |
-| --- | --- |
-| `google.protobuf.Timestamp` | Points in time |
-| `google.protobuf.Duration` | Time spans |
-| `google.protobuf.FieldMask` | Partial updates |
-| `google.protobuf.Struct` | Dynamic JSON-like data |
-| `google.protobuf.Any` | Arbitrary message types |
+| Type | Import | Use for |
+| --- | --- | --- |
+| `google.protobuf.Timestamp` | `google/protobuf/timestamp.proto` | Points in time |
+| `google.protobuf.Duration` | `google/protobuf/duration.proto` | Time spans |
+| `google.protobuf.FieldMask` | `google/protobuf/field_mask.proto` | Partial updates |
+| `google.protobuf.Struct` | `google/protobuf/struct.proto` | Dynamic JSON-like data |
+| `google.protobuf.Any` | `google/protobuf/any.proto` | Arbitrary message types |
 
 ### PROTO-35: Use a custom empty message, not `google.protobuf.Empty`
 
@@ -286,11 +286,44 @@ enum UserStatus {
 }
 ```
 
+### PROTO-50: Paginate list RPCs with page tokens
+
+```proto
+message ListUsersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListUsersResponse {
+  repeated User users = 1;
+  string next_page_token = 2;
+}
+```
+
 ## Evolution
 
 ### PROTO-42: Never make a breaking change within a version
 
-Avoid breaking changes like the plague: services running different schema versions stop working as expected. Within a version, only make backwards-compatible changes: add fields, enum values or methods, or deprecate elements. There are no exceptions.
+Avoid breaking changes like the plague: services running different schema versions stop working as expected. There are no exceptions.
+
+Safe within a version:
+
+- Add fields, enum values, messages, methods or services
+- Mark elements `deprecated`
+
+Never do these within a version, even though protobuf allows them on the wire, because they break generated code:
+
+- Add `optional` to an existing scalar field
+- Remove fields or enum values, with or without `reserved`
+- Move fields into a `oneof`
+- Convert between compatible types (`int32` to `int64`)
+
+Breaking on the wire or in JSON, so these always need a new version (see PROTO-45):
+
+- Renumber fields
+- Change a field to an incompatible type
+- Rename fields
+- Change RPC signatures
 
 ### PROTO-43: Deprecate fields, never remove them
 
@@ -340,3 +373,13 @@ buf breaking --against '.git#branch=main'
 ```
 
 It cannot detect semantic changes, so check for those by reading the diff.
+
+## Buf commands
+
+```bash
+buf lint                                   # Lint protos
+buf format -w                              # Format in place
+buf breaking --against '.git#branch=main'  # Check for breaking changes
+buf generate                               # Generate code
+buf dep update                             # Update dependencies
+```

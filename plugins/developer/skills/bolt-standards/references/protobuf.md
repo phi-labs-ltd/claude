@@ -1,6 +1,6 @@
 # Protobuf
 
-GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-58). Examples below omit them for brevity.
+GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-58). Most examples below omit them for brevity.
 
 ## File structure
 
@@ -33,7 +33,7 @@ Keep lines to 80 characters where possible, and never over 120.
 5. Imports
 6. Options
 7. Services (if any)
-8. Messages, each entity immediately followed by its related Ref messages
+8. Messages, each entity immediately followed by its related reference (`Ref`) messages
 9. Top-level enums (see PROTO-19 for when an enum may be nested)
 
 This puts services, the primary API contract, first and keeps reference messages close to their entities.
@@ -68,11 +68,11 @@ For example `UserProfile`, `OrderItem`.
 
 ### PROTO-14: Use specific message names
 
-`CreateUserRequest`, not `Request`.
+Use `CreateUserRequest`, not `Request`.
 
 ### PROTO-15: Treat abbreviations as single words
 
-`GetDnsRequest`, not `GetDNSRequest`.
+Use `GetDnsRequest`, not `GetDNSRequest`.
 
 ### PROTO-16: Name fields in `snake_case`
 
@@ -80,15 +80,15 @@ For example `user_id`, `created_at`.
 
 ### PROTO-17: Avoid abbreviations in field names
 
-`message`, not `msg`.
+Use `message`, not `msg`.
 
 ### PROTO-18: Pluralize repeated fields
 
-`repeated User users`.
+For example `repeated User users`.
 
 ### PROTO-19: Define messages and enums at the top level
 
-Define messages and enums at the top level unless they are used exclusively by the parent, such as request-scoped types with no external meaning (`ListBooksRequest.OrderBy`).
+Nest a type only when its parent is the sole user, such as a request-scoped type with no external meaning (`ListBooksRequest.OrderBy`).
 
 ## Field numbering
 
@@ -121,15 +121,6 @@ message Example {
 
 ## Enums
 
-```proto
-enum UserStatus {
-  USER_STATUS_UNSPECIFIED = 0;
-  USER_STATUS_ACTIVE = 1;
-  USER_STATUS_INACTIVE = 2;
-  USER_STATUS_SUSPENDED = 3;
-}
-```
-
 ### PROTO-23: Start enums with a zero value named `*_UNSPECIFIED`
 
 Do not use `*_UNKNOWN` in new enums. Leave existing ones as they are, because renaming a value is a breaking change (see PROTO-42).
@@ -141,6 +132,15 @@ It only indicates "not set".
 ### PROTO-25: Prefix enum values with the enum name in `UPPER_SNAKE_CASE`
 
 This avoids name collisions.
+
+```proto
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  USER_STATUS_ACTIVE = 1;
+  USER_STATUS_INACTIVE = 2;
+  USER_STATUS_SUSPENDED = 3;
+}
+```
 
 ### PROTO-26: Deprecate enum values, never remove them
 
@@ -193,16 +193,16 @@ Moving existing fields into a `oneof`, or removing fields from one, is unsafe.
 
 ## Maps
 
+### PROTO-32: Use only supported map types
+
+Keys must be integral or string types, not floats, bytes, enums or messages. Values can be any type except another map.
+
 ```proto
 message Project {
   map<string, string> labels = 1;
   map<string, User> members = 2;
 }
 ```
-
-### PROTO-32: Use only supported map types
-
-Keys must be integral or string types, not floats, bytes, enums or messages. Values can be any type except another map.
 
 ### PROTO-33: Do not rely on map iteration order
 
@@ -226,14 +226,6 @@ A custom message can gain fields later.
 
 ## Services and RPCs
 
-```proto
-service UserService {
-  rpc GetUser(GetUserRequest) returns (GetUserResponse);
-  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
-  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
-}
-```
-
 ### PROTO-36: Declare at most one service per file
 
 ### PROTO-37: Name services in `PascalCase`, typically with a `Service` suffix
@@ -244,7 +236,7 @@ For example `GetUser`, `CreateOrder`, `ListProducts`.
 
 ### PROTO-39: Use specific RPC names
 
-`ActivateUser`, not `SetUserStatus`.
+Use `ActivateUser`, not `SetUserStatus`.
 
 ### PROTO-40: Name RPC messages `<Method>Request` and `<Method>Response`
 
@@ -252,53 +244,11 @@ For example `GetUser`, `CreateOrder`, `ListProducts`.
 
 Never share them across RPCs, so that each can evolve independently.
 
-## API design
-
-### PROTO-48: Use a field mask for partial updates
-
 ```proto
-import "google/protobuf/field_mask.proto";
-
-message UpdateUserRequest {
-  User user = 1;
-  google.protobuf.FieldMask update_mask = 2;
-}
-```
-
-### PROTO-49: Use an enum instead of a boolean when the state might expand
-
-A boolean cannot gain a third state without a new field.
-
-```proto
-// bad
-message User {
-  bool active = 1;
-}
-
-// good
-message User {
-  UserStatus status = 1;
-}
-
-enum UserStatus {
-  USER_STATUS_UNSPECIFIED = 0;
-  USER_STATUS_ACTIVE = 1;
-  USER_STATUS_INACTIVE = 2;
-  USER_STATUS_SUSPENDED = 3;
-}
-```
-
-### PROTO-50: Paginate list RPCs with page tokens
-
-```proto
-message ListUsersRequest {
-  int32 page_size = 1;
-  string page_token = 2;
-}
-
-message ListUsersResponse {
-  repeated User users = 1;
-  string next_page_token = 2;
+service UserService {
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
 }
 ```
 
@@ -324,7 +274,7 @@ Breaking on the wire or in JSON, so these always need a new version (see PROTO-4
 
 - Renumber fields
 - Change a field to an incompatible type
-- Rename fields
+- Rename fields or enum values
 - Change RPC signatures
 
 ### PROTO-43: Deprecate fields, never remove them
@@ -376,17 +326,67 @@ buf breaking --against '.git#branch=main'
 
 It cannot detect semantic changes, so check for those by reading the diff.
 
+## API design
+
+### PROTO-48: Use a field mask for partial updates
+
+```proto
+import "google/protobuf/field_mask.proto";
+
+message UpdateUserRequest {
+  User user = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+```
+
+### PROTO-49: Use an enum instead of a boolean when the state might expand
+
+A boolean cannot gain a third state without a new field.
+
+```proto
+// bad
+message User {
+  bool active = 1;
+}
+
+// good
+message User {
+  UserStatus status = 1;
+}
+
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  USER_STATUS_ACTIVE = 1;
+  USER_STATUS_INACTIVE = 2;
+  USER_STATUS_SUSPENDED = 3;
+}
+```
+
+### PROTO-50: Paginate list RPCs with page tokens
+
+```proto
+message ListUsersRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListUsersResponse {
+  repeated User users = 1;
+  string next_page_token = 2;
+}
+```
+
 ## Documentation
 
 Documentation errors erode trust in the API and confuse implementers. Check these on every comment you write or review.
 
 ### PROTO-51: Document implicit behaviour on the relevant field
 
-For example, when an entity is auto-created, has reserved names, or behaves specially.
+Say so when an entity is auto-created, has reserved names, or has other special behaviour.
 
 ### PROTO-52: Use one form of each term everywhere
 
-For example, always "shortname", not sometimes "short name".
+For example, always write "shortname", never "short name".
 
 ### PROTO-53: Leave no stale references
 
@@ -400,7 +400,7 @@ Watch for comments cut off mid-sentence, such as "typically by the" with nothing
 
 ### PROTO-56: Use the correct article
 
-"an Environment", not "a Environment". "an Image", not "a Image".
+Write "an Environment", not "a Environment", and "an Image", not "a Image".
 
 ### PROTO-57: Leave no typos
 

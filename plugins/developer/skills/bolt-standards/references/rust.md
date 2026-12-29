@@ -620,11 +620,40 @@ mod tests {
 
 ### RUST-98: Keep unit tests in the same module as the code
 
-They can reach private functions there. Focus them on edge cases and errors.
+Focus them on edge cases and errors. They can reach `pub(crate)` and `pub(super)` items there, but must not use private ones (see RUST-121).
 
 ### RUST-99: Put integration tests in `tests/`
 
 They use only the public API, and may depend on external state.
+
+### RUST-121: Test only through the public API
+
+Here the public API is every item of the code under test that has a visibility modifier: `pub`, `pub(crate)` or `pub(super)`. A test never calls a private function of the code under test or reads one of its private fields, even though a test in the same module can. Tests of private items break on every refactor, even when the behaviour is unchanged.
+
+Helpers that belong to the test itself, such as a private `fn setup()`, are fine.
+
+Do not add a visibility modifier to an item in place just to test it (see RUST-17). If a private function is too hard to exercise from outside, it is a unit of its own: move it into its own module or type with a public API, and test it there.
+
+```rust
+fn round_tick(price: Decimal) -> Decimal { ... }
+
+impl Quoter {
+    pub fn quote(&self, price: Decimal) -> Quote { ... }
+}
+
+// bad
+#[test]
+fn rounds_half_up() {
+    assert_eq!(round_tick(dec!(1.25)), dec!(1.3), "expected half to round up");
+}
+
+// good
+#[test]
+fn quotes_on_the_tick() {
+    let quote = Quoter::new(dec!(0.1)).quote(dec!(1.25));
+    assert_eq!(quote.price, dec!(1.3), "expected the price to round half up to the tick");
+}
+```
 
 ### RUST-100: Use the right test tool
 
@@ -637,7 +666,7 @@ They use only the public API, and may depend on external state.
 
 ### RUST-101: Depend on traits where a mock is needed
 
-Take the trait rather than the concrete type. `mockall` can generate the mock.
+Take the trait rather than the concrete type. `mockall` can generate the mock. Use a mock only where GEN-8 and GEN-9 allow one.
 
 ### RUST-102: Expose mocks through a `test-utils` feature
 
@@ -649,6 +678,60 @@ Gate mock implementations behind it, so downstream crates can use them in their 
 
 ```rust
 assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
+```
+
+### RUST-120: Build unit test inputs with `TestSample`
+
+Create inputs with `TestSample::sample()` from `bolt-sdk-testing`, then override the fields the test is about with `with_*` setters. The fields the test does not care about keep their sample values.
+
+`sample()` is not `Default` (see RUST-6): `Default` holds the production default, and a sample holds realistic test values for a type that may have no sensible default at all.
+
+```rust
+let config = GrpcServerConfig::sample().with_port(50443u16);
+```
+
+### RUST-122: Set every value a test asserts on in the test body
+
+Never assert on a value that only `sample()` sets. If the assertion depends on it, set it with a `with_*` setter, so the test shows where the expected value comes from.
+
+```rust
+// bad
+let config = GrpcServerConfig::sample();
+assert_eq!(server(&config).port(), 50051, "expected the configured port");
+
+// good
+let config = GrpcServerConfig::sample().with_port(50443u16);
+assert_eq!(server(&config).port(), 50443, "expected the configured port");
+```
+
+### RUST-123: Gate `TestSample` and its setters behind `test-utils`
+
+A type used with RUST-120 needs an `impl TestSample` and `with_*` setters derived with `derive_setters`. Gate both with `any(test, feature = "test-utils")`: the crate's own unit tests then see them without the feature, and other crates get them by enabling it.
+
+Put the `impl TestSample` in the crate that defines the type. `bolt-sdk-testing` holds the impls for the SDK's own types, so those types can only be sampled from outside their crate, in `tests/` or in another crate.
+
+```rust
+#[cfg_attr(any(test, feature = "test-utils"), derive(Setters))]
+#[cfg_attr(any(test, feature = "test-utils"), setters(prefix = "with_", into))]
+pub struct BookConfig { ... }
+
+#[cfg(any(test, feature = "test-utils"))]
+impl TestSample for BookConfig {
+    fn sample() -> Self { ... }
+}
+```
+
+```toml
+[dependencies]
+bolt-sdk-testing = { version = "2", registry = "kellnr", optional = true }
+derive_setters = { version = "0.1", optional = true }
+
+[dev-dependencies]
+bolt-sdk-testing = { version = "2", registry = "kellnr" }
+derive_setters = "0.1"
+
+[features]
+test-utils = ["dep:bolt-sdk-testing", "dep:derive_setters"]
 ```
 
 ### RUST-104: Test error messages with `err.to_string()` when the error is not `PartialEq`

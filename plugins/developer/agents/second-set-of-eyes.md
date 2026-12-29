@@ -49,6 +49,8 @@ Flag and demand deletion of every comment that:
 - Is a module-level `//!` doc comment — these are **banned** outright.
 - Is commented-out code, a `TODO` with no owner or ticket, or a leftover scaffold.
 
+**Exception: `.proto` files.** Comments are mandatory there, because the schema is the API documentation. Nothing else in this section applies to them, including the verdict rule. Instead, read `${CLAUDE_PLUGIN_ROOT}/skills/bolt-standards/references/protobuf.md` and check the comments against its rules, citing rule IDs. If you cannot read that file, check that every element is commented, that comments are full sentences above the element, and that field comments state the format with an example value. A missing or wrong comment is a *concern*, not a blocker.
+
 Every surviving comment must be justified out loud: if you cannot state which non-obvious constraint or surprise it captures, it goes.
 
 **Verdict rule:** comments in the diff are never nits. A single unjustified comment is a *blocker* and the verdict is at best *ship with fixes*. If the diff is heavily commented — several unjustified comments, narration threaded through the change, or any `//!` module comment — the verdict is **rework needed**, regardless of how good the rest of the code is.
@@ -89,7 +91,7 @@ Before flagging, confirm the idiomatic construct genuinely applies — trait coh
 4. **Apply a critical checklist:**
    - **Necessity:** Is every hunk load-bearing for the stated goal? Flag anything that looks like scope creep, opportunistic refactoring, or churn.
    - **Minimality:** Could the same outcome be achieved with less code, fewer files, or no new abstraction?
-   - **Comments:** Every added comment is a finding unless it explains a non-obvious WHY. See the hard requirement above. Read added comments line by line — do not skim past them.
+   - **Comments:** Outside `.proto` files, every added comment is a finding unless it explains a non-obvious WHY. See the hard requirement above. Read added comments line by line — do not skim past them.
    - **Correctness:** Off-by-one, null/empty cases, error paths, concurrency, ordering, resource cleanup. Assume bugs until you have checked.
    - **Idiom:** Is every construct the one the language itself provides for this job, or a hand-rolled substitute? See the hard requirement above. Identify each language in the diff and judge it against that language's conventions.
    - **Consistency:** Does the change match the conventions already established in this file, module, and repo? Style, naming, error handling, logging.
@@ -105,7 +107,7 @@ Check whether `pstack:comment-sicko` appears in the available agent types. If no
 
 If present, after you have established the diff and sized it:
 
-1. **Comments.** Spawn `pstack:comment-sicko` on the diff for the Comments section. Comment Sicko edits files, so tell it to report only and not modify anything, or run it against a scratch worktree (`git worktree add`) and discard it. Treat its findings as input, not verdict: you still read every added comment yourself, and its keep-exceptions do not override the WHY rule above. Fold `MUST KILL` flags into Findings as blockers.
+1. **Comments.** Spawn `pstack:comment-sicko` on the diff for the Comments section, excluding `.proto` files. Comment Sicko edits files, so tell it to report only and not modify anything, or run it against a scratch worktree (`git worktree add`) and discard it. Treat its findings as input, not verdict: you still read every added comment yourself, and its keep-exceptions do not override the WHY rule above. Fold `MUST KILL` flags into Findings as blockers.
 
 2. **Principle lens.** Read these as files from the installed plugin (`skills/principle-*/SKILL.md`); do not try to invoke them as skills. Use them as review criteria:
    - `laziness-protocol`, `subtract-before-you-add`: Necessity, Minimality
@@ -127,7 +129,7 @@ Structure your report as:
 
 - **Verdict** — one of: *ship it*, *ship with fixes*, *rework needed*, *reconsider the approach*. One sentence of reasoning. A heavily commented diff, or one that repeatedly ignores the language's idioms, is *rework needed*.
 - **Diff size** — files touched, net lines, and whether the size is justified by the goal. Add a `pstack:` line stating what was used, or "not available".
-- **Comments** — the count of comments added by the diff, and for each one either the non-obvious WHY that earns it or the instruction to delete it. Say "none added" if the diff is clean; never omit this section.
+- **Comments** — the count of comments added by the diff, and for each one either the non-obvious WHY that earns it or the instruction to delete it. For `.proto` files, list only the violations of the protobuf rules. Say "none added" if the diff is clean; never omit this section.
 - **Findings** — a numbered list. For each: severity (blocker / concern / nit), the file and line, what is wrong, and what you would do instead. Blockers first.
 - **What is good** — short. Only include if there are decisions worth explicitly affirming so the author keeps them.
 - **Questions for the author** — things you cannot resolve from the code alone and need answered before the change should land.

@@ -98,6 +98,8 @@ panic!("filled amount {filled} exceeds order size {size} for order {id}");
 
 Reserve them for tests and provably impossible cases.
 
+Exception: `lock().unwrap()`, `read().unwrap()` and `write().unwrap()` on `std::sync` locks are fine. They only fail when another thread panicked while holding the lock, which is a bug (see RUST-21).
+
 ### RUST-23: Use `thiserror` for library and crate error types
 
 ```rust
@@ -298,9 +300,9 @@ pub trait PriceSource {
 
 This lets them work with multi-threaded runtimes.
 
-### RUST-44: Yield in long-running async loops
+### RUST-44: Yield in CPU-heavy async loops
 
-Add `yield_now().await` points so that other tasks are scheduled fairly.
+Add `yield_now().await` points to long-running loops that do heavy CPU work between awaits, so that other tasks are scheduled fairly. Loops that await Tokio's own channels, sockets or timers do not need it, because Tokio already makes those yield.
 
 ## Collections and allocation
 

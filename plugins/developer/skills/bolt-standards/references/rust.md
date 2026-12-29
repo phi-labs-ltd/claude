@@ -54,7 +54,7 @@ fn order_to_proto(order: Order) -> proto::Order { ... }
 impl From<Order> for proto::Order { ... }
 ```
 
-Exception: use a function when both types are foreign, because the orphan rule blocks the impl.
+If the orphan rule blocks the impl because both types are foreign, first try to move one of the structs and its `From` or `TryFrom` impl into the same crate, so they are declared together. Use a conversion function only as a last resort, when neither type can be moved, such as when both come from third-party crates.
 
 ### RUST-6: Implement `Default` for default values
 

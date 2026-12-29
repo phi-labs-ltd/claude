@@ -40,10 +40,10 @@ IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
 
 ## Reviewing code
 
-Report each violation as the rule ID and title, linked to the rule, then the file and line, and the fix. For example:
+Report each violation in this format, with the rule ID linked to the rule, then its title, the file and line, and the fix. Write it as normal Markdown, not in a code block, so the link works:
 
 ```markdown
-[PROTO-2 (Match the directory to the package)](https://github.com/phi-labs-ltd/claude/blob/main/plugins/developer/skills/bolt-standards/references/protobuf.md#proto-2-match-the-directory-to-the-package): `acme/shop/user/user.proto:3`, move it to `acme/shop/user/v1/`
+Bolt Standards - [PROTO-2](https://github.com/phi-labs-ltd/claude/blob/main/plugins/developer/skills/bolt-standards/references/protobuf.md#proto-2-match-the-directory-to-the-package) Match the directory to the package: `acme/shop/user/user.proto:3`, move it to `acme/shop/user/v1/`
 ```
 
 Build the link from the rule's file and its heading. For the part after `#`, lowercase the whole heading, remove everything except letters, digits, spaces, `-` and `_`, then turn each space into a `-`. Do not collapse repeated `-`.

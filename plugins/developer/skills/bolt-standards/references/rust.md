@@ -189,7 +189,9 @@ Write `let x = x.parse()?;` rather than inventing a second name, so the old valu
 
 ## Comments
 
-### RUST-33: Do not write module-level doc comments (`//!`)
+### RUST-33: Do not write doc comments (`///`, `//!`)
+
+This includes public items. Where GEN-1 allows a comment, use `//`.
 
 ## Errors and panics
 

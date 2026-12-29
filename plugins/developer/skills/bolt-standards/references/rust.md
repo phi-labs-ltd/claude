@@ -2,11 +2,11 @@
 
 ## Ownership
 
-### RUST-7: Borrow in function parameters
+### RUST-1: Borrow in function parameters
 
 Take `&T`, `&str` or `&[T]` rather than `T`, `String` or `Vec<T>`, unless the function needs ownership.
 
-### RUST-6: Do not clone to dodge the borrow checker
+### RUST-2: Do not clone to dodge the borrow checker
 
 If a function needs ownership, require it in the signature so the caller sees the cost. Never clone inside the function to work around a borrow.
 
@@ -22,17 +22,17 @@ fn register(&mut self, order: Order) {
 }
 ```
 
-### RUST-8: Clone as late as possible
+### RUST-3: Clone as late as possible
 
 When a clone is genuinely needed, delay it until the value is used, so that paths which do not need it do not pay for it.
 
-### RUST-110: Use `try_borrow()` and `try_borrow_mut()` on `RefCell`
+### RUST-4: Use `try_borrow()` and `try_borrow_mut()` on `RefCell`
 
 `borrow()` and `borrow_mut()` panic when the borrow conflicts with an existing one.
 
 ## Types and conversions
 
-### RUST-1: Convert types with standard traits
+### RUST-5: Convert types with standard traits
 
 Implement the standard trait rather than a free function or inherent method, so conversions compose with `?`, `.into()` and generic bounds.
 
@@ -56,11 +56,11 @@ impl From<Order> for proto::Order { ... }
 
 Exception: use a function when both types are foreign, because the orphan rule blocks the impl.
 
-### RUST-5: Implement `Default` for default values
+### RUST-6: Implement `Default` for default values
 
 Use `impl Default` (or derive it), not a constructor such as `fn empty()`.
 
-### RUST-57: Parse, don't validate
+### RUST-7: Parse, don't validate
 
 Convert unvalidated input into a validated type at the boundary, so the rest of the code cannot hold bad data.
 
@@ -79,57 +79,57 @@ fn send(to: &Email) -> Result<(), Error> { ... }
 
 ## API design
 
-### RUST-58: Accept flexible parameters at API boundaries
+### RUST-8: Accept flexible parameters at API boundaries
 
-Prefer `impl AsRef<Path>`, `impl Read` or `impl Write` to concrete types, and take iterators as in RUST-16. Use `impl Into<String>` only when the function needs to own the string, otherwise borrow (see RUST-7).
+Prefer `impl AsRef<Path>`, `impl Read` or `impl Write` to concrete types, and take iterators as in RUST-53. Use `impl Into<String>` only when the function needs to own the string, otherwise borrow (see RUST-1).
 
-### RUST-59: Use a builder for complex construction
+### RUST-9: Use a builder for complex construction
 
 Setters are infallible and `#[must_use]`. Validate once, in `.build() -> Result<T, E>`.
 
-### RUST-60: Mark `#[must_use]` where ignoring the result is likely a bug
+### RUST-10: Mark `#[must_use]` where ignoring the result is likely a bug
 
 This applies to both functions and types.
 
-### RUST-61: Derive the standard traits on public types
+### RUST-11: Derive the standard traits on public types
 
 Every public type implements `Debug`. Also derive `Clone` and `PartialEq`, and `Eq`, `Hash` and `Default` where sensible.
 
-### RUST-62: Redact sensitive fields in `Debug`
+### RUST-12: Redact sensitive fields in `Debug`
 
-A derived `Debug` prints every field, so implement it by hand or wrap the field in a redacting type (see RUST-95).
+A derived `Debug` prints every field, so implement it by hand or wrap the field in a redacting type (see RUST-93).
 
-### RUST-63: Implement `Display` for user-readable types
+### RUST-13: Implement `Display` for user-readable types
 
-### RUST-64: Mark public types that may grow `#[non_exhaustive]`
+### RUST-14: Mark public types that may grow `#[non_exhaustive]`
 
 This applies to enums and structs.
 
-### RUST-65: Seal traits that must not be implemented externally
+### RUST-15: Seal traits that must not be implemented externally
 
-### RUST-66: Expose each public item through one canonical path
+### RUST-16: Expose each public item through one canonical path
 
 Re-export the public surface with `pub use` at the crate root, and keep the modules behind it private.
 
-### RUST-99: Restrict visibility deliberately
+### RUST-17: Restrict visibility deliberately
 
 Use `pub(crate)` for internal APIs and `pub(super)` for parent-only items.
 
 ## Dispatch
 
-### RUST-67: Default to static dispatch
+### RUST-18: Default to static dispatch
 
 Use `impl Trait` or `<T: Trait>`, which has no runtime cost. Use `Box<dyn Trait>` or `Arc<dyn Trait>` only when runtime polymorphism is required: heterogeneous collections, plugin architectures, or stable public API boundaries.
 
-### RUST-68: Prefer `&dyn Trait` over `Box<dyn Trait>` when ownership is not needed
+### RUST-19: Prefer `&dyn Trait` over `Box<dyn Trait>` when ownership is not needed
 
-### RUST-69: Share trait objects across threads as `Arc<dyn Trait + Send + Sync>`
+### RUST-20: Share trait objects across threads as `Arc<dyn Trait + Send + Sync>`
 
-### RUST-70: Do not box prematurely inside structs
+### RUST-21: Do not box prematurely inside structs
 
-Use generic fields, unless the struct meets one of the cases for dynamic dispatch in RUST-67.
+Use generic fields, unless the struct meets one of the cases for dynamic dispatch in RUST-18.
 
-### RUST-71: Keep traits used as `dyn` object-safe
+### RUST-22: Keep traits used as `dyn` object-safe
 
 - Methods take `&self`, `&mut self` or `self`.
 - Methods are not generic, not `async`, and do not return `Self` or `impl Trait`.
@@ -137,7 +137,7 @@ Use generic fields, unless the struct meets one of the cases for dynamic dispatc
 
 ## Naming
 
-### RUST-72: Use the standard casing
+### RUST-23: Use the standard casing
 
 | Item | Casing |
 | --- | --- |
@@ -145,9 +145,9 @@ Use generic fields, unless the struct meets one of the cases for dynamic dispatc
 | Functions, methods, modules | `snake_case` |
 | Constants, statics | `SCREAMING_SNAKE_CASE` |
 
-### RUST-73: Name conversion methods by cost and ownership
+### RUST-24: Name conversion methods by cost and ownership
 
-When no standard trait fits (see RUST-1), use these prefixes:
+When no standard trait fits (see RUST-5), use these prefixes:
 
 | Prefix | Meaning | Example |
 | --- | --- | --- |
@@ -155,47 +155,47 @@ When no standard trait fits (see RUST-1), use these prefixes:
 | `to_` | Expensive or allocating | `to_string` |
 | `into_` | Consumes and transfers ownership | `into_bytes` |
 
-### RUST-74: Do not prefix getters with `get_`
+### RUST-25: Do not prefix getters with `get_`
 
 Use `fn len(&self)`, not `fn get_len(&self)`.
 
-### RUST-75: Name booleans as predicates
+### RUST-26: Name booleans as predicates
 
 Start with `is_`, `has_`, `can_` or `should_`.
 
-### RUST-76: Use the standard iterator names
+### RUST-27: Use the standard iterator names
 
 Name the methods `iter()`, `iter_mut()` and `into_iter()`. Name an iterator type after the method that returns it, such as `Windows` from `windows()`.
 
-### RUST-77: Treat acronyms as words
+### RUST-28: Treat acronyms as words
 
 Use `HttpServer`, not `HTTPServer`.
 
-### RUST-78: Keep identifiers to two compound words or fewer
+### RUST-29: Keep identifiers to two compound words or fewer
 
-### RUST-79: Avoid weasel words in names
+### RUST-30: Avoid weasel words in names
 
 `Manager`, `Service`, `Factory` and `Util` say nothing about what a type does. Names generated from Protobuf services are exempt.
 
-### RUST-109: Give lifetimes meaningful names
+### RUST-31: Give lifetimes meaningful names
 
 Use names such as `'src` or `'ctx`, not just `'a`.
 
-### RUST-111: Shadow a variable when transforming it
+### RUST-32: Shadow a variable when transforming it
 
 Write `let x = x.parse()?;` rather than inventing a second name, so the old value cannot be used by mistake.
 
 ## Comments
 
-### RUST-2: Do not write module-level doc comments (`//!`)
+### RUST-33: Do not write module-level doc comments (`//!`)
 
 ## Errors and panics
 
-### RUST-20: Return `Result<T, E>` from any fallible function
+### RUST-34: Return `Result<T, E>` from any fallible function
 
 Expected failures, such as bad input, I/O or network errors, are `Err`, not panics.
 
-### RUST-23: Use `thiserror` for library and crate error types
+### RUST-35: Use `thiserror` for library and crate error types
 
 ```rust
 #[derive(Debug, thiserror::Error)]
@@ -207,17 +207,17 @@ pub enum MyError {
 }
 ```
 
-### RUST-24: Preserve error source chains
+### RUST-36: Preserve error source chains
 
 Use `#[from]` or `#[source]` so callers can walk `err.source()`.
 
-### RUST-25: Write error messages in lowercase without trailing punctuation
+### RUST-37: Write error messages in lowercase without trailing punctuation
 
 Use "invalid header", not "Invalid header.", because messages compose into chains.
 
-### RUST-26: Propagate with `?`, log with `inspect_err`, transform with `map_err`
+### RUST-38: Propagate with `?`, log with `inspect_err`, transform with `map_err`
 
-Use `inspect_err` where the error is handled rather than propagated, so it is logged only once (see RUST-94).
+Use `inspect_err` where the error is handled rather than propagated, so it is logged only once (see RUST-92).
 
 ```rust
 let config = load_config(path).map_err(Error::Config)?;
@@ -228,15 +228,15 @@ let cached = cache
     .ok();
 ```
 
-### RUST-27: Make async errors `Send + Sync + 'static`
+### RUST-39: Make async errors `Send + Sync + 'static`
 
 This lets them cross `.await` boundaries.
 
-### RUST-21: Panic on detected programming bugs
+### RUST-40: Panic on detected programming bugs
 
 When an invariant is broken and the code cannot act on it at runtime, use `panic!` or `unreachable!` rather than an error the caller has to launder.
 
-### RUST-22: State what went wrong in panic messages
+### RUST-41: State what went wrong in panic messages
 
 Include the relevant values.
 
@@ -248,15 +248,15 @@ panic!("invalid state");
 panic!("filled amount {filled} exceeds order size {size} for order {id}");
 ```
 
-### RUST-13: Never use `unwrap()` or `expect()` in production code
+### RUST-42: Never use `unwrap()` or `expect()` in production code
 
 Reserve them for tests and provably impossible cases.
 
-Exception: `lock().unwrap()`, `read().unwrap()` and `write().unwrap()` on `std::sync` locks are fine. They only fail when another thread panicked while holding the lock, which is a bug (see RUST-21).
+Exception: `lock().unwrap()`, `read().unwrap()` and `write().unwrap()` on `std::sync` locks are fine. They only fail when another thread panicked while holding the lock, which is a bug (see RUST-40).
 
 ## Control flow
 
-### RUST-3: Prefer combinators over manual matching
+### RUST-43: Prefer combinators over manual matching
 
 Use `map`, `and_then` and `unwrap_or_default` where they read better than a `match` or `if let` chain. Convert between `Option` and `Result` with `.ok()`, `.ok_or()` and `.ok_or_else()`, never with a `match`.
 
@@ -271,7 +271,7 @@ match parse(input) {
 parse(input).ok()
 ```
 
-### RUST-14: Use `*_else` variants when the fallback allocates or calls a function
+### RUST-44: Use `*_else` variants when the fallback allocates or calls a function
 
 The plain variants evaluate the fallback even when it is not needed.
 
@@ -281,9 +281,9 @@ The plain variants evaluate the fallback even when it is not needed.
 | `ok_or(format!(...))` | `ok_or_else(\|\| format!(...))` |
 | `map_or(String::new(), \|v\| ...)` | `map_or_else(\|e\| ..., \|v\| ...)` |
 
-### RUST-10: Use `let ... else` for early returns
+### RUST-45: Use `let ... else` for early returns
 
-It keeps the happy path flat and readable. It discards the original error, so use `?` when the error should be propagated (see RUST-26).
+It keeps the happy path flat and readable. It discards the original error, so use `?` when the error should be propagated (see RUST-38).
 
 ```rust
 let Ok(price) = parse_price(raw) else {
@@ -291,7 +291,7 @@ let Ok(price) = parse_price(raw) else {
 };
 ```
 
-### RUST-11: Use `if let ... else` when the else branch needs computation
+### RUST-46: Use `if let ... else` when the else branch needs computation
 
 ```rust
 if let Ok(price) = cache.get(pair) {
@@ -303,7 +303,7 @@ if let Ok(price) = cache.get(pair) {
 }
 ```
 
-### RUST-12: Use `match` for inner patterns and nested results
+### RUST-47: Use `match` for inner patterns and nested results
 
 Use it when matching on inner types, or when transforming `Result<T, E>` into `Result<Option<U>, E>`.
 
@@ -317,19 +317,19 @@ match fetch(id) {
 
 ## Iterators
 
-### RUST-4: Prefer iterators for collection transforms
+### RUST-48: Prefer iterators for collection transforms
 
 Use iterator chains rather than index loops. The compiler can fuse a chain into a single tight loop and avoid bounds checks. Iterators are lazy, so nothing runs until a consumer such as `.collect()`, `.sum()` or `.for_each()` is called.
 
-### RUST-15: Prefer `for` for early exits and simple side effects
+### RUST-49: Prefer `for` for early exits and simple side effects
 
 Use a `for` loop when the body needs `break`, `continue` or `return`, or only performs side effects.
 
-### RUST-18: Prefer `.iter()` over `.into_iter()`
+### RUST-50: Prefer `.iter()` over `.into_iter()`
 
 Use `.into_iter()` only when the collection needs to be consumed.
 
-### RUST-9: Use `.cloned()` or `.copied()` at the end of an iterator chain
+### RUST-51: Use `.cloned()` or `.copied()` at the end of an iterator chain
 
 Do not use `.map(|x| x.clone())`. At the end of the chain, only the items that survive filtering are cloned.
 
@@ -341,9 +341,9 @@ orders.iter().map(|o| o.clone()).filter(|o| o.is_open()).collect()
 orders.iter().filter(|o| o.is_open()).cloned().collect()
 ```
 
-### RUST-19: Use `.enumerate()` instead of a manual counter
+### RUST-52: Use `.enumerate()` instead of a manual counter
 
-### RUST-16: Do not collect into an intermediate `Vec`
+### RUST-53: Do not collect into an intermediate `Vec`
 
 Pass the iterator directly to the next step.
 
@@ -357,17 +357,17 @@ fn process(items: impl Iterator<Item = Item>) { ... }
 process(orders.iter().map(to_item));
 ```
 
-### RUST-17: Use `.sum()` instead of a summing `.fold()`
+### RUST-54: Use `.sum()` instead of a summing `.fold()`
 
 Do not write `.fold(0, |acc, x| acc + x)`.
 
 ## Collections and allocation
 
-### RUST-50: Default to `Vec` for sequences
+### RUST-55: Default to `Vec` for sequences
 
 Use `VecDeque` for queues and deques. Avoid `LinkedList`.
 
-### RUST-51: Choose the map by access pattern
+### RUST-56: Choose the map by access pattern
 
 | Need | Map |
 | --- | --- |
@@ -375,13 +375,13 @@ Use `VecDeque` for queues and deques. Avoid `LinkedList`.
 | Sorted keys or range queries | `BTreeMap` |
 | Insertion order | `IndexMap` (from the `indexmap` crate) |
 
-### RUST-52: Use sets for membership tests and deduplication
+### RUST-57: Use sets for membership tests and deduplication
 
 Use `HashSet` or `BTreeSet`, not a linear `Vec::contains`.
 
-### RUST-53: Use `BinaryHeap` for priority queues and repeated max extraction
+### RUST-58: Use `BinaryHeap` for priority queues and repeated max extraction
 
-### RUST-48: Use the `Entry` API
+### RUST-59: Use the `Entry` API
 
 It does one lookup instead of the two needed by `contains_key` followed by `insert`.
 
@@ -395,59 +395,59 @@ if !books.contains_key(&pair) {
 books.entry(pair).or_insert_with(Book::new);
 ```
 
-### RUST-45: Pre-size collections
+### RUST-60: Pre-size collections
 
 Use `Vec::with_capacity(n)` or `HashMap::with_capacity(n)` when the size is known or can be estimated.
 
-### RUST-46: Reuse allocations
+### RUST-61: Reuse allocations
 
 - Call `.clear()` on a buffer and reuse it across loop iterations.
 - Use `x.clone_from(&src)` instead of `*x = src.clone()`.
 - Use `drain(..)` to empty a collection while keeping its capacity.
 
-### RUST-47: Avoid `format!` in hot paths
+### RUST-62: Avoid `format!` in hot paths
 
 Use a string literal when the text is static, or `write!` into an existing buffer.
 
-### RUST-49: Store frequently read immutable data as `Box<[T]>` or `Arc<str>`
+### RUST-63: Store frequently read immutable data as `Box<[T]>` or `Arc<str>`
 
 Use these instead of `Vec<T>` or `String`, which carry spare capacity that is never used.
 
 ## Numbers
 
-### RUST-29: Handle overflow explicitly
+### RUST-64: Handle overflow explicitly
 
 Where arithmetic can exceed its bounds, use `checked_*`, `saturating_*`, `wrapping_*` or `overflowing_*`. Never rely on the overflow panic, which only debug builds have by default.
 
-### RUST-30: Never use `as` for narrowing casts
+### RUST-65: Never use `as` for narrowing casts
 
 It silently truncates. Use `TryFrom` for narrowing, such as `u64::try_from(x)?`, and `From` for lossless widening.
 
-### RUST-31: Never compare floats with `==`
+### RUST-66: Never compare floats with `==`
 
 Compare against a tolerance.
 
-### RUST-32: Order and sort floats with `total_cmp`
+### RUST-67: Order and sort floats with `total_cmp`
 
-### RUST-33: Forbid zero with `NonZero` types
+### RUST-68: Forbid zero with `NonZero` types
 
 Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` free: `Option<NonZeroUsize>` is the size of a `usize`.
 
-### RUST-34: Bound values with `.clamp(min, max)`
+### RUST-69: Bound values with `.clamp(min, max)`
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
 
 ## Concurrency
 
-### RUST-106: Define a lock order
+### RUST-70: Define a lock order
 
 When code takes more than one lock, always take them in the same order to prevent deadlocks. Document that order where the locks are declared.
 
-### RUST-107: Use atomics for shared primitives
+### RUST-71: Use atomics for shared primitives
 
 Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
 
-### RUST-108: Choose the memory ordering deliberately
+### RUST-72: Choose the memory ordering deliberately
 
 | Ordering | Use for |
 | --- | --- |
@@ -457,23 +457,23 @@ Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
 
 ## Async
 
-### RUST-112: Keep CPU-bound work synchronous
+### RUST-73: Keep CPU-bound work synchronous
 
-Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-44 covers loops that mix some CPU work with awaits.
+Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-74 covers loops that mix some CPU work with awaits.
 
-### RUST-44: Yield in CPU-heavy async loops
+### RUST-74: Yield in CPU-heavy async loops
 
 Add `yield_now().await` points to long-running loops that do heavy CPU work between awaits, so that other tasks are scheduled fairly. Loops that await Tokio's own channels, sockets or timers do not need it, because Tokio already makes those yield.
 
-### RUST-36: Run independent futures concurrently
+### RUST-75: Run independent futures concurrently
 
 Use `join!` or `try_join!` to wait for all of them, and `select!` to race them.
 
-### RUST-37: Use only cancellation-safe futures in `select!` branches
+### RUST-76: Use only cancellation-safe futures in `select!` branches
 
 Losing the race drops the future mid-flight, along with any data it has buffered.
 
-### RUST-35: Never hold a `Mutex` or `RwLock` guard across an `.await`
+### RUST-77: Never hold a `Mutex` or `RwLock` guard across an `.await`
 
 Limit the guard to its own scope, or use `tokio::sync::Mutex` when the lock must span awaits.
 
@@ -485,11 +485,11 @@ let price = {
 publish(price).await?;
 ```
 
-### RUST-38: Use bounded channels
+### RUST-78: Use bounded channels
 
 `mpsc::channel(n)` gives backpressure. An unbounded channel is an OOM waiting to happen.
 
-### RUST-39: Choose the channel by communication pattern
+### RUST-79: Choose the channel by communication pattern
 
 | Pattern | Channel |
 | --- | --- |
@@ -498,15 +498,15 @@ publish(price).await?;
 | Pub-sub | `broadcast` |
 | Latest value | `watch` |
 
-### RUST-40: Manage dynamic sets of spawned tasks with `JoinSet`
+### RUST-80: Manage dynamic sets of spawned tasks with `JoinSet`
 
-### RUST-41: Shut down gracefully with `CancellationToken`
+### RUST-81: Shut down gracefully with `CancellationToken`
 
-### RUST-42: Use native `async fn` in traits
+### RUST-82: Use native `async fn` in traits
 
 It is stable since Rust 1.75. Use `#[async_trait]` only when `dyn` dispatch is needed.
 
-Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-43.
+Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-83.
 
 ```rust
 pub trait PriceSource {
@@ -514,21 +514,21 @@ pub trait PriceSource {
 }
 ```
 
-### RUST-43: Make public async types and futures `Send`
+### RUST-83: Make public async types and futures `Send`
 
 This lets them work with multi-threaded runtimes.
 
 ## Macros
 
-### RUST-113: Avoid macros unless necessary
+### RUST-84: Avoid macros unless necessary
 
 Prefer functions and generics.
 
-### RUST-114: Make macro input look like Rust
+### RUST-85: Make macro input look like Rust
 
 ## Serde
 
-### RUST-80: Choose the enum representation deliberately
+### RUST-86: Choose the enum representation deliberately
 
 It is a wire-format commitment.
 
@@ -539,17 +539,17 @@ It is a wire-format commitment.
 | Adjacently tagged | `#[serde(tag = "type", content = "data")]` |
 | Untagged | `#[serde(untagged)]` |
 
-### RUST-81: Match external naming with `rename_all`
+### RUST-87: Match external naming with `rename_all`
 
 Use `#[serde(rename_all = "camelCase")]` rather than giving the Rust fields non-standard names.
 
 ## Logging
 
-### RUST-90: Use `tracing` for production diagnostics
+### RUST-88: Use `tracing` for production diagnostics
 
 Never use `println!` or `eprintln!`.
 
-### RUST-91: Record structured fields, not interpolated strings
+### RUST-89: Record structured fields, not interpolated strings
 
 Structured events can be filtered and parsed by machines.
 
@@ -561,11 +561,11 @@ tracing::warn!("login failed for {id}");
 tracing::warn!(user_id = %id, "login failed");
 ```
 
-### RUST-92: Attach context with `#[tracing::instrument]` or spans
+### RUST-90: Attach context with `#[tracing::instrument]` or spans
 
 Do this for async tasks and request handlers.
 
-### RUST-93: Log at info and error level through `#[instrument]`
+### RUST-91: Log at info and error level through `#[instrument]`
 
 Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` and `debug!` calls are fine. A bare `#[instrument]` only opens a span, so add `ret` to log the return value at info level, or `err` to log a returned error at error level.
 
@@ -574,19 +574,19 @@ Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` an
 async fn submit(order: Order) -> Result<Receipt, Error> { ... }
 ```
 
-### RUST-94: Log each error exactly once, with its full source chain
+### RUST-92: Log each error exactly once, with its full source chain
 
 Log it at the level where it is handled. With `#[instrument]`, put `err` only on that outermost function, because each nested `err` logs the error again. Use `err(Debug)`, because plain `err` prints only the top-level message.
 
-### RUST-95: Never log secrets or PII
+### RUST-93: Never log secrets or PII
 
 Redact them, for example with the `secrecy` crate. `#[instrument]` records every argument by default, so use `skip_all` and list the safe ones in `fields(...)`. Leave out `ret` when the return value is sensitive.
 
 ## Testing
 
-### RUST-82: Structure tests as Arrange, Act, Assert
+### RUST-94: Structure tests as Arrange, Act, Assert
 
-### RUST-83: Group tests in `mod` blocks named after the unit under test
+### RUST-95: Group tests in `mod` blocks named after the unit under test
 
 ```rust
 #[cfg(test)]
@@ -598,15 +598,15 @@ mod tests {
 }
 ```
 
-### RUST-84: Keep unit tests in the same module as the code
+### RUST-96: Keep unit tests in the same module as the code
 
 They can reach private functions there. Focus them on edge cases and errors.
 
-### RUST-85: Put integration tests in `tests/`
+### RUST-97: Put integration tests in `tests/`
 
 They use only the public API, and may depend on external state.
 
-### RUST-86: Use the right test tool
+### RUST-98: Use the right test tool
 
 | Purpose | Tool |
 | --- | --- |
@@ -615,15 +615,15 @@ They use only the public API, and may depend on external state.
 | Exhaustive tests of lock-free or concurrent code | `loom` |
 | Benchmarks | `criterion` |
 
-### RUST-87: Depend on traits where a mock is needed
+### RUST-99: Depend on traits where a mock is needed
 
 Take the trait rather than the concrete type. `mockall` can generate the mock.
 
-### RUST-88: Test meaningful behaviour
+### RUST-100: Test meaningful behaviour
 
 Never write tautological tests that restate the definition of the code under test.
 
-### RUST-89: Give every assertion a failure message
+### RUST-101: Give every assertion a failure message
 
 `assert!` and `assert_eq!` should describe the actual and expected state.
 
@@ -631,21 +631,21 @@ Never write tautological tests that restate the definition of the code under tes
 assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
 ```
 
-### RUST-28: Test error messages with `err.to_string()` when the error is not `PartialEq`
+### RUST-102: Test error messages with `err.to_string()` when the error is not `PartialEq`
 
 ## Project structure
 
-### RUST-96: Keep `main.rs` minimal
+### RUST-103: Keep `main.rs` minimal
 
 It parses arguments and calls into `lib.rs`, where the testable logic lives.
 
-### RUST-97: Put multiple binaries in `src/bin/`
+### RUST-104: Put multiple binaries in `src/bin/`
 
-### RUST-98: Organize modules by feature or domain, not by kind
+### RUST-105: Organize modules by feature or domain, not by kind
 
 Use `network/`, not `structs/` and `traits/`.
 
-### RUST-100: Use a workspace for multi-crate repos
+### RUST-106: Use a workspace for multi-crate repos
 
 Put the crates in a flat `crates/` directory. Centralize versions in `[workspace.dependencies]` and lints in `[workspace.lints]`. Each crate opts into the lints:
 
@@ -654,23 +654,23 @@ Put the crates in a flat `crates/` directory. Centralize versions in `[workspace
 workspace = true
 ```
 
-### RUST-101: Prefer more, smaller crates
+### RUST-107: Prefer more, smaller crates
 
 They compile faster and prevent cyclic dependencies.
 
-### RUST-102: Declare `rust-version` and verify it in CI
+### RUST-108: Declare `rust-version` and verify it in CI
 
-### RUST-103: Use the latest stable edition for new crates
+### RUST-109: Use the latest stable edition for new crates
 
-### RUST-104: Keep `build.rs` minimal, deterministic and idempotent
+### RUST-110: Keep `build.rs` minimal, deterministic and idempotent
 
-### RUST-105: Avoid global state in libraries
+### RUST-111: Avoid global state in libraries
 
 Do not use statics or thread-locals where a consistent view matters for correctness.
 
 ## Clippy
 
-### RUST-54: Always run clippy with warnings denied
+### RUST-112: Always run clippy with warnings denied
 
 ```bash
 cargo clippy --all-targets --all-features --locked -- -D warnings
@@ -678,7 +678,7 @@ cargo clippy --all-targets --all-features --locked -- -D warnings
 
 This includes the `clippy::perf` lints, which warn by default. For performance feedback alone, run `cargo clippy -- -D clippy::perf`.
 
-### RUST-55: Never silence warnings with `#[allow(...)]`
+### RUST-113: Never silence warnings with `#[allow(...)]`
 
 Use `#[expect(...)]` with a reason. It also warns once the suppression is no longer needed.
 
@@ -686,9 +686,9 @@ Use `#[expect(...)]` with a reason. It also warns once the suppression is no lon
 #[expect(clippy::large_enum_variant, reason = "short-lived, never stored in a collection")]
 ```
 
-### RUST-56: Enforce the key lints
+### RUST-114: Enforce the key lints
 
-`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The three below are off by default, so RUST-54 only catches them once they are enabled in `Cargo.toml`:
+`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The three below are off by default, so RUST-112 only catches them once they are enabled in `Cargo.toml`:
 
 ```toml
 [lints.clippy]
@@ -697,4 +697,4 @@ needless_collect = "warn"
 map_unwrap_or = "warn"
 ```
 
-In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-100).
+In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-106).

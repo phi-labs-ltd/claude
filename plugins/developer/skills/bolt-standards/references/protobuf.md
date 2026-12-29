@@ -1,5 +1,7 @@
 # Protobuf
 
+GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-58). Examples below omit them for brevity.
+
 ## File structure
 
 ### PROTO-1: Name files `lower_snake_case.proto`
@@ -403,6 +405,34 @@ Watch for comments cut off mid-sentence, such as "typically by the" with nothing
 ### PROTO-57: Leave no typos
 
 They are common in large proto changes, so run a spellcheck or read the comments carefully.
+
+### PROTO-58: Comment every element
+
+Every service, RPC, message, field, enum and enum value needs a comment. The schema is the API documentation, and its readers cannot see the code behind it.
+
+### PROTO-59: Include an example value in field comments
+
+The type alone rarely shows the expected format: a `string` may hold a decimal, or an ID with a specific structure. State the format and give a realistic example. Message fields need no example, since their own fields carry them.
+
+```proto
+// bad
+message Account {
+  // The balance.
+  string balance = 1;
+  // The ID.
+  string id = 2;
+}
+
+// good
+message Account {
+  // Available balance as a decimal string, in whole tokens.
+  // Example: "1050.25".
+  string balance = 1;
+  // Unique account ID, prefixed with "acc_".
+  // Example: "acc_7f3k9q2m".
+  string id = 2;
+}
+```
 
 ## Buf commands
 

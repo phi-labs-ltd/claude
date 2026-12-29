@@ -101,19 +101,7 @@ Define messages and enums at the top level unless they are used exclusively by t
 
 ### PROTO-21: Never reuse field numbers
 
-Reusing a number corrupts data when decoding messages serialized with the old schema. In a published API, never remove or reserve a field; deprecate it instead (see PROTO-43). Only when removing a field from an API that was never published, reserve both its number and its name.
-
-```proto
-message User {
-  reserved 4, 8 to 10;
-  reserved "legacy_field", "old_status";
-
-  string id = 1;
-  string email = 2;
-  string name = 3;
-  string display_name = 5;
-}
-```
+Reusing a number corrupts data when decoding messages serialized with the old schema. Deprecated fields stay in the message and keep their number (see PROTO-43), so give a new field a number that has never been used.
 
 ## Field presence
 
@@ -150,18 +138,13 @@ It only indicates "not set".
 
 This avoids name collisions.
 
-### PROTO-26: Never delete an enum value without reserving it
-
-Prefer marking it `deprecated`. If a value does go, reserve both its number and its name.
+### PROTO-26: Deprecate enum values, never remove them
 
 ```proto
 enum Status {
   STATUS_UNSPECIFIED = 0;
   STATUS_ACTIVE = 1;
   STATUS_LEGACY = 2 [deprecated = true];
-
-  reserved 3;
-  reserved "STATUS_REMOVED";
 }
 ```
 
@@ -259,13 +242,13 @@ Never share them across RPCs, so that each can evolve independently.
 
 ## Evolution
 
-### PROTO-42: Avoid breaking changes like the plague
+### PROTO-42: Never make a breaking change within a version
 
-Consumers we do not control may still use the old schema. Look for an additive alternative first, and if there is none, stop and raise it with the user.
+Avoid breaking changes like the plague: services running different schema versions stop working as expected. Within a version, only make backwards-compatible changes: add fields, enum values or methods, or deprecate elements. There are no exceptions.
 
 ### PROTO-43: Deprecate fields, never remove them
 
-Keep deprecated fields indefinitely in published APIs. Do not replace them with `reserved`, which is a breaking change. Name the replacement in a comment.
+Keep deprecated fields indefinitely. Name the replacement in a comment.
 
 ```proto
 message User {
@@ -276,9 +259,9 @@ message User {
 }
 ```
 
-### PROTO-44: Change a field's type by adding a new field
+### PROTO-44: Never change a field's type in place
 
-Deprecate the old field and leave its type alone.
+Within a version, add a new field and deprecate the old one. Otherwise, make the change in a new version (see PROTO-45).
 
 ```proto
 message User {
@@ -293,3 +276,21 @@ enum UserRole {
   USER_ROLE_MEMBER = 2;
 }
 ```
+
+### PROTO-45: Create a new version for any breaking change
+
+Move from `v1` to `v2` for type changes, semantic changes or restructuring, even minimal ones. Versions are free, while keeping services compatible across a breaking change is a hassle and error-prone. Leave the old version working as it is.
+
+### PROTO-46: Never use `reserved`
+
+Reserving a field or enum value means removing it, which is a breaking change. Deprecate it instead. Leave any `reserved` statement that already exists in place, because deleting it would allow its numbers to be reused.
+
+### PROTO-47: Check schema changes with `buf breaking`
+
+Run it before finishing any `.proto` change:
+
+```bash
+buf breaking --against '.git#branch=main'
+```
+
+It cannot detect semantic changes, so check for those by reading the diff.

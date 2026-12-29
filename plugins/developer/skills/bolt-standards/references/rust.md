@@ -645,7 +645,14 @@ Gate mock implementations behind it, so downstream crates can use them in their 
 
 Never set up a `tracing` subscriber by hand in a test. Put `#[traced_test]` below `#[test]` or `#[tokio::test]`, and a failing test prints its logs down to trace level.
 
-It only captures logs from the test's own crate by default, so tests in `tests/` need the `no-env-filter` feature of `tracing-test`.
+Each file in `tests/` is compiled as its own crate, and by default only logs from the test's own crate are captured. When a crate has tests there, enable `no-env-filter`, or they will not see any logs from the code under test:
+
+```toml
+[dev-dependencies]
+tracing-test = { version = "0.2", features = ["no-env-filter"] }
+```
+
+This also prints the logs of every dependency, so leave it off for crates that only have unit tests.
 
 ### RUST-117: Assert explicit `tracing` calls
 
@@ -662,7 +669,17 @@ fn warns_on_failed_login() {
 }
 ```
 
-`logs_contain` only sees logs inside the test's span, so attach spawned tasks to it with `.in_current_span()`.
+`logs_contain` only sees logs inside the test's span, and a spawned task does not inherit it. Attach the span where the task is spawned, which also keeps the caller's context on production logs:
+
+```rust
+use tracing::Instrument;
+
+// bad
+tokio::spawn(async move { login(&id) });
+
+// good
+tokio::spawn(async move { login(&id) }.in_current_span());
+```
 
 ### RUST-101: Give every assertion a failure message
 

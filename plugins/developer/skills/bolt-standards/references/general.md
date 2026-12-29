@@ -120,6 +120,8 @@ A failing test then names the one behaviour that broke, and the scenarios after 
 
 A sign of a second scenario: after asserting, the test calls the unit again with an unrelated input. Split it, and name each test after its scenario. Calls that set up state for the one assertion are part of the same scenario.
 
+A table-driven test is one scenario: a loop over a table of literal cases that all check the same behaviour (see GEN-22). Name each case in the failure message, so a failure says which one broke.
+
 This applies to unit tests, including Move `#[test]` functions and Foundry unit tests, which run in a local VM. On-chain tests follow GEN-12.
 
 ```rust
@@ -228,3 +230,126 @@ for row in response.rows() {
     ...
 }
 ```
+
+### GEN-19: Ask only for what you use
+
+A function or type takes the values and dependencies it works with directly, not a larger object it only digs through, such as the whole application state or config. Its signature then shows what it really depends on, and a test builds only that.
+
+A sign of a violation: the function reaches through a parameter to a different object inside it, and never uses the parameter itself.
+
+`self` is exempt. So is an on-chain object that a Move or Solidity function must receive whole.
+
+```rust
+// bad
+fn quote(state: &AppState, pair: Pair) -> Quote {
+    let spread = state.config.pricing.spread;
+    ...
+}
+
+// good
+fn quote(spread: Bps, pair: Pair) -> Quote { ... }
+```
+
+### GEN-20: Do not branch on being under test
+
+Production code never asks whether it is running in a test, whether through `cfg!(test)`, an `is_test` flag or an environment check that skips a call. Otherwise the path the test covers is not the path that ships.
+
+To stop something from running in a test, pass in a different implementation (see GEN-8).
+
+Gating test helpers at compile time is fine (see RUST-123). So is a dry-run flag the user sets (see GEN-15).
+
+```rust
+// bad
+if !cfg!(test) {
+    client.submit(tx).await?;
+}
+
+// good
+client.submit(tx).await?;
+```
+
+### GEN-21: Reject invalid input, never correct it silently
+
+When an argument is out of range, return an error in Rust, abort in Move, or revert in Solidity. Replacing it with a valid value hides the caller's bug, and the wrong amount, price or deadline goes on to be used. Logging the correction does not make it acceptable.
+
+```rust
+// bad
+let slippage = slippage.min(MAX_SLIPPAGE);
+
+// good
+impl TryFrom<Bps> for Slippage {
+    type Error = Error;
+
+    fn try_from(bps: Bps) -> Result<Self, Self::Error> {
+        if bps > MAX_SLIPPAGE {
+            return Err(Error::SlippageTooHigh(bps));
+        }
+        Ok(Self(bps))
+    }
+}
+```
+
+### GEN-22: Do not compute expected values in tests
+
+An expected value is a literal, or a value built directly from literals, written in the test. No branching, and no expected value derived from the inputs with arithmetic, `format!` or concatenation. Otherwise the test can carry the same mistake as the code, or one of its own.
+
+GEN-5 bans reusing the code's own formula. This rule bans any computation of the expected value.
+
+These are fine:
+
+- A loop over a table of literal cases (see GEN-11).
+- A property assertion (see GEN-5), including property-based tests.
+- A comparison with state the test read at run time, such as an on-chain balance before and after.
+
+```rust
+// bad
+assert_eq!(url(base, "orders"), format!("{base}/orders"), "expected the orders path");
+
+// good
+assert_eq!(
+    url("http://localhost:8080", "orders"),
+    "http://localhost:8080/orders",
+    "expected the orders path",
+);
+```
+
+### GEN-23: Write tests that can fail
+
+Every test asserts on a result it observed. Do not write a test that only calls the code, and do not let the failure path skip the assertion.
+
+An expected abort, revert or panic is the assertion, as in a Move `#[expected_failure]` test (see MOVE-31).
+
+```rust
+// bad
+if let Ok(quote) = quoter.quote(pair) {
+    assert_eq!(quote.price, dec!(1.3), "expected the quoted price");
+}
+
+// good
+let quote = quoter.quote(pair).expect("expected a quote for a listed pair");
+assert_eq!(quote.price, dec!(1.3), "expected the quoted price");
+```
+
+### GEN-24: Test a fake with the same tests as the real implementation
+
+Write the behavioural tests of the interface once, and run them on both the fake and the real implementation. A fake that is only ever tested through its users drifts from the real implementation, and their tests keep passing.
+
+The run against the real implementation may be an integration or on-chain test. On-chain, call the shared functions from one test per function (see GEN-12).
+
+```rust
+fn stores_and_reads_back(store: &impl OrderStore) { ... }
+
+#[test]
+fn fake_stores_and_reads_back() {
+    stores_and_reads_back(&FakeOrderStore::default());
+}
+
+#[tokio::test]
+async fn postgres_stores_and_reads_back() {
+    stores_and_reads_back(&PgOrderStore::connect(&database_url()).await.expect("expected a database"));
+}
+```
+
+### GEN-25: Ship a bug fix with a test that fails without it
+
+This applies to fixes in code. Add the test at the lowest level that reproduces the bug through the public API (see RUST-121). A bug found by an on-chain test gets a unit test where one can reproduce it, so the regression is caught in seconds.

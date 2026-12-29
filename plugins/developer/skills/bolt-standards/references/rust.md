@@ -87,6 +87,35 @@ Prefer `impl AsRef<Path>`, `impl Read` or `impl Write` to concrete types, and ta
 
 Setters are infallible and `#[must_use]`. Validate once, in `.build() -> Result<T, E>`.
 
+### RUST-125: Do no I/O in constructors
+
+`new`, `Default::default` and `build` do no I/O and start nothing: no file or environment reads, no network connection, no chain call, no `tokio::spawn`. Computing a field from the arguments is fine.
+
+Put that work in an explicit method. A named constructor that says what it does, such as `connect` or `load`, may do I/O and return `Self`. Call it at startup, and have the types that hold the logic take the connected value.
+
+A type whose `new` does I/O cannot be built in a unit test, and hides where it can fail or be cancelled.
+
+```rust
+// bad
+impl Feeder {
+    pub fn new(config_path: &Path) -> Result<Self, Error> {
+        let config = Config::load(config_path)?;
+        let client = block_on(Client::connect(&config.rpc_url))?;
+        tokio::spawn(poll(client.clone()));
+        Ok(Self { client })
+    }
+}
+
+// good
+impl Feeder {
+    pub fn new(client: Client) -> Self {
+        Self { client }
+    }
+
+    pub async fn run(&self, cancel: CancellationToken) -> Result<(), Error> { ... }
+}
+```
+
 ### RUST-10: Mark `#[must_use]` where ignoring the result is likely a bug
 
 This applies to both functions and types.
@@ -226,6 +255,48 @@ Use `inspect_err` where the error is handled rather than propagated, so it is lo
 ```rust
 let config = load_config(path).map_err(Error::Config)?;
 
+let cached = cache
+    .read(key)
+    .inspect_err(|e| tracing::warn!(error = ?e, "cache read failed, recomputing"))
+    .ok();
+```
+
+### RUST-126: Change state only after every fallible step has succeeded
+
+In a function that can fail, do the fallible work into local variables first, then update `&mut self` or the caller's value. After the first update, there is no `?` and no `.await`: a dropped future stops at an `.await` just as an error stops at a `?` (see RUST-77). On `Err`, the state is then exactly as it was.
+
+Move and Solidity roll back on an abort or revert. A Rust service does not, so a half-updated book, nonce or balance silently diverges from the chain.
+
+Exception: where an update must be visible while the call runs, such as a reserved nonce or balance, undo it on `Err`.
+
+```rust
+// bad
+self.balance = self.balance.checked_sub(amount).ok_or(Error::InsufficientBalance)?;
+let fee = self.fees.quote(amount)?;
+self.pending.push(Transfer::new(amount, fee));
+
+// good
+let balance = self.balance.checked_sub(amount).ok_or(Error::InsufficientBalance)?;
+let fee = self.fees.quote(amount)?;
+self.balance = balance;
+self.pending.push(Transfer::new(amount, fee));
+```
+
+### RUST-127: Never discard an error silently
+
+Every `Err` is returned, logged where it is handled (see RUST-38), or turned into a value the code then acts on. Do not throw one away, for example with `let _ =`, an unused `.ok()`, or a fallback such as `.unwrap_or_default()` that hides it. A swallowed error leaves the service running on state it wrongly believes changed.
+
+Turning an expected failure into an `Option` or a branch that the code handles is fine (see RUST-43, RUST-45 and RUST-46).
+
+There are no exceptions. Even a failed `send` on a channel whose receiver is gone is acknowledged, for example with a log.
+
+```rust
+// bad
+let _ = client.submit(tx).await;
+let cached = cache.read(key).unwrap_or_default();
+
+// good
+client.submit(tx).await?;
 let cached = cache
     .read(key)
     .inspect_err(|e| tracing::warn!(error = ?e, "cache read failed, recomputing"))
@@ -379,6 +450,21 @@ Use `VecDeque` for queues and deques. Avoid `LinkedList`.
 | Sorted keys or range queries | `BTreeMap` |
 | Insertion order | `IndexMap` (from the `indexmap` crate) |
 
+### RUST-128: Never depend on the iteration order of a `HashMap` or `HashSet`
+
+The order changes from one process to the next. Do not let output, a test assertion, a hash, a signature or the contents of a transaction depend on it. Sort the items first, or use a `BTreeMap` or `IndexMap`.
+
+```rust
+// bad
+let ids: Vec<_> = orders.keys().collect();
+let signature = signer.sign(&ids);
+
+// good
+let mut ids: Vec<_> = orders.keys().collect();
+ids.sort_unstable();
+let signature = signer.sign(&ids);
+```
+
 ### RUST-57: Use sets for membership tests and deduplication
 
 Use `HashSet` or `BTreeSet`, not a linear `Vec::contains`.
@@ -452,6 +538,8 @@ Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` fre
 ### RUST-70: Bound values with `.clamp(min, max)`
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
+
+Use it on values the code computed, not on a caller's argument to make it valid (see GEN-21).
 
 ## Concurrency
 
@@ -810,6 +898,31 @@ They compile faster and prevent cyclic dependencies.
 ### RUST-115: Avoid global state in libraries
 
 Do not use statics or thread-locals where a consistent view matters for correctness.
+
+### RUST-124: Pass collaborators in, never read them from a global
+
+A function or type receives its clients, stores, signers and settings as parameters or fields (see GEN-19 for how much to pass). It never reads them from a `static`, `OnceLock`, `LazyLock`, `lazy_static!` or thread-local, and reads environment variables only at startup. This applies to services as well as libraries. See RUST-115 for other global state.
+
+A global cannot be swapped for a fake (see GEN-8), and nothing in a signature shows that the code behind it can sign or send a transaction.
+
+Exceptions:
+
+- One-way sinks that the code only writes to: `tracing` and metrics.
+- Constant data, such as a compiled regex or a lookup table.
+
+```rust
+// bad
+static CLIENT: OnceLock<SuiClient> = OnceLock::new();
+
+async fn submit(tx: Transaction) -> Result<Digest, Error> {
+    CLIENT.get().ok_or(Error::NotConnected)?.execute(tx).await
+}
+
+// good
+async fn submit(submitter: &impl Submitter, tx: Transaction) -> Result<Digest, Error> {
+    submitter.submit(tx).await
+}
+```
 
 ## Lints
 

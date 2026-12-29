@@ -97,7 +97,7 @@ Every public type implements `Debug`. Also derive `Clone` and `PartialEq`, and `
 
 ### RUST-12: Redact sensitive fields in `Debug`
 
-A derived `Debug` prints every field, so implement it by hand or wrap the field in a redacting type (see RUST-93).
+A derived `Debug` prints every field, so implement it by hand or wrap the field in a redacting type (see RUST-94).
 
 ### RUST-13: Implement `Display` for user-readable types
 
@@ -217,7 +217,7 @@ Use "invalid header", not "Invalid header.", because messages compose into chain
 
 ### RUST-38: Propagate with `?`, log with `inspect_err`, transform with `map_err`
 
-Use `inspect_err` where the error is handled rather than propagated, so it is logged only once (see RUST-92).
+Use `inspect_err` where the error is handled rather than propagated, so it is logged only once (see RUST-93).
 
 ```rust
 let config = load_config(path).map_err(Error::Config)?;
@@ -415,9 +415,9 @@ Use these instead of `Vec<T>` or `String`, which carry spare capacity that is ne
 
 ## Numbers
 
-### RUST-115: Use `rust_decimal` for decimal arithmetic
+### RUST-64: Use `rust_decimal` for decimal arithmetic
 
-Always use `Decimal`, not floating point, which cannot represent values such as 0.1 exactly. Its plain operators panic on overflow and division by zero, so RUST-64 applies to it too. RUST-66 and RUST-67 cover floats that a third-party API forces on us.
+Always use `Decimal`, not floating point, which cannot represent values such as 0.1 exactly. Its plain operators panic on overflow and division by zero, so RUST-65 applies to it too. RUST-67 and RUST-68 cover floats that a third-party API forces on us.
 
 ```rust
 // bad
@@ -427,39 +427,39 @@ let fee = amount * 0.0025_f64;
 let fee = amount.checked_mul(dec!(0.0025)).ok_or(Error::Overflow)?;
 ```
 
-### RUST-64: Handle overflow explicitly
+### RUST-65: Handle overflow explicitly
 
 Where arithmetic can exceed its bounds, use `checked_*`, `saturating_*`, `wrapping_*` or `overflowing_*`. Never rely on the overflow panic, which only debug builds have by default.
 
-### RUST-65: Never use `as` for narrowing casts
+### RUST-66: Never use `as` for narrowing casts
 
 It silently truncates. Use `TryFrom` for narrowing, such as `u64::try_from(x)?`, and `From` for lossless widening.
 
-### RUST-66: Never compare floats with `==`
+### RUST-67: Never compare floats with `==`
 
 Compare against a tolerance.
 
-### RUST-67: Order and sort floats with `total_cmp`
+### RUST-68: Order and sort floats with `total_cmp`
 
-### RUST-68: Forbid zero with `NonZero` types
+### RUST-69: Forbid zero with `NonZero` types
 
 Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` free: `Option<NonZeroUsize>` is the size of a `usize`.
 
-### RUST-69: Bound values with `.clamp(min, max)`
+### RUST-70: Bound values with `.clamp(min, max)`
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
 
 ## Concurrency
 
-### RUST-70: Define a lock order
+### RUST-71: Define a lock order
 
 When code takes more than one lock, always take them in the same order to prevent deadlocks.
 
-### RUST-71: Use atomics for shared primitives
+### RUST-72: Use atomics for shared primitives
 
 Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
 
-### RUST-72: Choose the memory ordering deliberately
+### RUST-73: Choose the memory ordering deliberately
 
 | Ordering | Use for |
 | --- | --- |
@@ -469,23 +469,23 @@ Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
 
 ## Async
 
-### RUST-73: Keep CPU-bound work synchronous
+### RUST-74: Keep CPU-bound work synchronous
 
-Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-74 covers loops that mix some CPU work with awaits.
+Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-75 covers loops that mix some CPU work with awaits.
 
-### RUST-74: Yield in CPU-heavy async loops
+### RUST-75: Yield in CPU-heavy async loops
 
 Add `yield_now().await` points to long-running loops that do heavy CPU work between awaits, so that other tasks are scheduled fairly. Loops that await Tokio's own channels, sockets or timers do not need it, because Tokio already makes those yield.
 
-### RUST-75: Run independent futures concurrently
+### RUST-76: Run independent futures concurrently
 
 Use `join!` or `try_join!` to wait for all of them, and `select!` to race them.
 
-### RUST-76: Use only cancellation-safe futures in `select!` branches
+### RUST-77: Use only cancellation-safe futures in `select!` branches
 
 Losing the race drops the future mid-flight, along with any data it has buffered.
 
-### RUST-77: Never hold a `Mutex` or `RwLock` guard across an `.await`
+### RUST-78: Never hold a `Mutex` or `RwLock` guard across an `.await`
 
 Limit the guard to its own scope, or use `tokio::sync::Mutex` when the lock must span awaits.
 
@@ -497,11 +497,11 @@ let price = {
 publish(price).await?;
 ```
 
-### RUST-78: Use bounded channels
+### RUST-79: Use bounded channels
 
 `mpsc::channel(n)` gives backpressure. An unbounded channel is an OOM waiting to happen.
 
-### RUST-79: Choose the channel by communication pattern
+### RUST-80: Choose the channel by communication pattern
 
 | Pattern | Channel |
 | --- | --- |
@@ -510,15 +510,15 @@ publish(price).await?;
 | Pub-sub | `broadcast` |
 | Latest value | `watch` |
 
-### RUST-80: Manage dynamic sets of spawned tasks with `JoinSet`
+### RUST-81: Manage dynamic sets of spawned tasks with `JoinSet`
 
-### RUST-81: Shut down gracefully with `CancellationToken`
+### RUST-82: Shut down gracefully with `CancellationToken`
 
-### RUST-82: Use native `async fn` in traits
+### RUST-83: Use native `async fn` in traits
 
 It is stable since Rust 1.75. Use `#[async_trait]` only when `dyn` dispatch is needed.
 
-Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-83.
+Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-84.
 
 ```rust
 pub trait PriceSource {
@@ -526,21 +526,21 @@ pub trait PriceSource {
 }
 ```
 
-### RUST-83: Make public async types and futures `Send`
+### RUST-84: Make public async types and futures `Send`
 
 This lets them work with multi-threaded runtimes.
 
 ## Macros
 
-### RUST-84: Avoid macros unless necessary
+### RUST-85: Avoid macros unless necessary
 
 Prefer functions and generics.
 
-### RUST-85: Make macro input look like Rust
+### RUST-86: Make macro input look like Rust
 
 ## Serde
 
-### RUST-86: Choose the enum representation deliberately
+### RUST-87: Choose the enum representation deliberately
 
 It is a wire-format commitment.
 
@@ -551,17 +551,17 @@ It is a wire-format commitment.
 | Adjacently tagged | `#[serde(tag = "type", content = "data")]` |
 | Untagged | `#[serde(untagged)]` |
 
-### RUST-87: Match external naming with `rename_all`
+### RUST-88: Match external naming with `rename_all`
 
 Use `#[serde(rename_all = "camelCase")]` rather than giving the Rust fields non-standard names.
 
 ## Logging
 
-### RUST-88: Use `tracing` for production diagnostics
+### RUST-89: Use `tracing` for production diagnostics
 
 Never use `println!` or `eprintln!`.
 
-### RUST-89: Record structured fields, not interpolated strings
+### RUST-90: Record structured fields, not interpolated strings
 
 Structured events can be filtered and parsed by machines.
 
@@ -573,11 +573,11 @@ tracing::warn!("login failed for {id}");
 tracing::warn!(user_id = %id, "login failed");
 ```
 
-### RUST-90: Attach context with `#[tracing::instrument]` or spans
+### RUST-91: Attach context with `#[tracing::instrument]` or spans
 
 Do this for async tasks and request handlers.
 
-### RUST-91: Log at info and error level through `#[instrument]`
+### RUST-92: Log at info and error level through `#[instrument]`
 
 Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` and `debug!` calls are fine. A bare `#[instrument]` only opens a span, so add `ret` to log the return value at info level, or `err` to log a returned error at error level.
 
@@ -586,25 +586,25 @@ Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` an
 async fn submit(order: Order) -> Result<Receipt, Error> { ... }
 ```
 
-### RUST-92: Log each error exactly once, with its full source chain
+### RUST-93: Log each error exactly once, with its full source chain
 
 Log it at the level where it is handled. With `#[instrument]`, put `err` only on that outermost function, because each nested `err` logs the error again. Use `err(Debug)`, because plain `err` prints only the top-level message.
 
-### RUST-93: Never log secrets or PII
+### RUST-94: Never log secrets or PII
 
 Redact them, for example with the `secrecy` crate. `#[instrument]` records every argument by default, so use `skip_all` and list the safe ones in `fields(...)`. Leave out `ret` when the return value is sensitive.
 
 ## Testing
 
-### RUST-118: Run tests with `cargo nextest`
+### RUST-95: Run tests with `cargo nextest`
 
 Use `cargo nextest run`, locally and in CI, not `cargo test`. It runs each test in its own process, so tests cannot affect each other through global state.
 
 Exception: nextest does not run doctests, so run those with `cargo test --doc`.
 
-### RUST-94: Structure tests as Arrange, Act, Assert
+### RUST-96: Structure tests as Arrange, Act, Assert
 
-### RUST-95: Group tests in `mod` blocks named after the unit under test
+### RUST-97: Group tests in `mod` blocks named after the unit under test
 
 ```rust
 #[cfg(test)]
@@ -616,15 +616,15 @@ mod tests {
 }
 ```
 
-### RUST-96: Keep unit tests in the same module as the code
+### RUST-98: Keep unit tests in the same module as the code
 
 They can reach private functions there. Focus them on edge cases and errors.
 
-### RUST-97: Put integration tests in `tests/`
+### RUST-99: Put integration tests in `tests/`
 
 They use only the public API, and may depend on external state.
 
-### RUST-98: Use the right test tool
+### RUST-100: Use the right test tool
 
 | Purpose | Tool |
 | --- | --- |
@@ -633,15 +633,25 @@ They use only the public API, and may depend on external state.
 | Exhaustive tests of lock-free or concurrent code | `loom` |
 | Benchmarks | `criterion` |
 
-### RUST-99: Depend on traits where a mock is needed
+### RUST-101: Depend on traits where a mock is needed
 
 Take the trait rather than the concrete type. `mockall` can generate the mock.
 
-### RUST-100: Expose mocks through a `test-utils` feature
+### RUST-102: Expose mocks through a `test-utils` feature
 
 Gate mock implementations behind it, so downstream crates can use them in their tests without shipping them in production builds.
 
-### RUST-116: Show logs in tests with `tracing-test`
+### RUST-103: Give every assertion a failure message
+
+`assert!` and `assert_eq!` should describe the actual and expected state.
+
+```rust
+assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
+```
+
+### RUST-104: Test error messages with `err.to_string()` when the error is not `PartialEq`
+
+### RUST-105: Show logs in tests with `tracing-test`
 
 Never set up a `tracing` subscriber by hand in a test. Put `#[traced_test]` below `#[test]` or `#[tokio::test]`, and a failing test prints its logs down to trace level.
 
@@ -654,7 +664,7 @@ tracing-test = { version = "0.2", features = ["no-env-filter"] }
 
 This also prints the logs of every dependency, so leave it off for crates that only have unit tests.
 
-### RUST-117: Assert explicit `tracing` calls
+### RUST-106: Assert explicit `tracing` calls
 
 When adding an explicit `tracing` call, test that it logs the expected message and fields.
 
@@ -681,29 +691,19 @@ tokio::spawn(async move { login(&id) });
 tokio::spawn(async move { login(&id) }.in_current_span());
 ```
 
-### RUST-101: Give every assertion a failure message
-
-`assert!` and `assert_eq!` should describe the actual and expected state.
-
-```rust
-assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
-```
-
-### RUST-102: Test error messages with `err.to_string()` when the error is not `PartialEq`
-
 ## Project structure
 
-### RUST-103: Keep `main.rs` minimal
+### RUST-107: Keep `main.rs` minimal
 
 It parses arguments and calls into `lib.rs`, where the testable logic lives.
 
-### RUST-104: Put multiple binaries in `src/bin/`
+### RUST-108: Put multiple binaries in `src/bin/`
 
-### RUST-105: Organize modules by feature or domain, not by kind
+### RUST-109: Organize modules by feature or domain, not by kind
 
 Use `network/`, not `structs/` and `traits/`.
 
-### RUST-106: Use a workspace for multi-crate repos
+### RUST-110: Use a workspace for multi-crate repos
 
 Put the crates in a flat `crates/` directory. Centralize versions in `[workspace.dependencies]` and lints in `[workspace.lints]`. Each crate opts into the lints:
 
@@ -712,23 +712,23 @@ Put the crates in a flat `crates/` directory. Centralize versions in `[workspace
 workspace = true
 ```
 
-### RUST-107: Prefer more, smaller crates
+### RUST-111: Prefer more, smaller crates
 
 They compile faster and prevent cyclic dependencies.
 
-### RUST-108: Declare `rust-version` and verify it in CI
+### RUST-112: Declare `rust-version` and verify it in CI
 
-### RUST-109: Use the latest stable edition for new crates
+### RUST-113: Use the latest stable edition for new crates
 
-### RUST-110: Keep `build.rs` minimal, deterministic and idempotent
+### RUST-114: Keep `build.rs` minimal, deterministic and idempotent
 
-### RUST-111: Avoid global state in libraries
+### RUST-115: Avoid global state in libraries
 
 Do not use statics or thread-locals where a consistent view matters for correctness.
 
 ## Clippy
 
-### RUST-112: Always run clippy with warnings denied
+### RUST-116: Always run clippy with warnings denied
 
 ```bash
 cargo clippy --all-targets --all-features --locked -- -D warnings
@@ -736,7 +736,7 @@ cargo clippy --all-targets --all-features --locked -- -D warnings
 
 This includes the `clippy::perf` lints, which warn by default. For performance feedback alone, run `cargo clippy -- -D clippy::perf`.
 
-### RUST-113: Never silence warnings with `#[allow(...)]`
+### RUST-117: Never silence warnings with `#[allow(...)]`
 
 Use `#[expect(...)]` with a reason. It also warns once the suppression is no longer needed.
 
@@ -744,9 +744,9 @@ Use `#[expect(...)]` with a reason. It also warns once the suppression is no lon
 #[expect(clippy::large_enum_variant, reason = "short-lived, never stored in a collection")]
 ```
 
-### RUST-114: Enforce the key lints
+### RUST-118: Enforce the key lints
 
-`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The three below are off by default, so RUST-112 only catches them once they are enabled in `Cargo.toml`:
+`needless_borrow`, `clone_on_copy` and `large_enum_variant` are on by default, so do not turn them off. The three below are off by default, so RUST-116 only catches them once they are enabled in `Cargo.toml`:
 
 ```toml
 [lints.clippy]
@@ -755,4 +755,4 @@ needless_collect = "warn"
 map_unwrap_or = "warn"
 ```
 
-In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-106).
+In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-110).

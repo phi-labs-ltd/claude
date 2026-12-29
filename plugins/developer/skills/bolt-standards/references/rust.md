@@ -87,11 +87,13 @@ Prefer `impl AsRef<Path>`, `impl Read` or `impl Write` to concrete types, and ta
 
 Setters are infallible and `#[must_use]`. Validate once, in `.build() -> Result<T, E>`.
 
-### RUST-125: Do no work in constructors
+### RUST-125: Do no I/O in constructors
 
-`new`, `Default::default` and `build` only assign fields and validate them. They do no I/O: no file or environment reads, no network connection, no chain call, no `tokio::spawn`. Put that work in an explicit method such as `connect`, `load` or `run`.
+`new`, `Default::default` and `build` do no I/O and start nothing: no file or environment reads, no network connection, no chain call, no `tokio::spawn`. Computing a field from the arguments is fine.
 
-Take the parsed value, not the path or URL to read it from. A type whose constructor does work cannot be built in a unit test, and hides where it can fail or be cancelled.
+Put that work in an explicit method. A named constructor that says what it does, such as `connect` or `load`, may do I/O and return `Self`. Call it at startup, and have the types that hold the logic take the connected value.
+
+A type whose `new` does I/O cannot be built in a unit test, and hides where it can fail or be cancelled.
 
 ```rust
 // bad
@@ -261,37 +263,42 @@ let cached = cache
 
 ### RUST-126: Change state only after every fallible step has succeeded
 
-In a function that can fail, do the fallible work into local variables first, then update `&mut self` or the caller's value. Do not put a `?` or an `.await` that can fail between two updates of the same state. On `Err`, the state is then exactly as it was.
+In a function that can fail, do the fallible work into local variables first, then update `&mut self` or the caller's value. After the first update, there is no `?` and no `.await`: a dropped future stops at an `.await` just as an error stops at a `?` (see RUST-77). On `Err`, the state is then exactly as it was.
 
 Move and Solidity roll back on an abort or revert. A Rust service does not, so a half-updated book, nonce or balance silently diverges from the chain.
 
+Exception: where an update must be visible while the call runs, such as a reserved nonce or balance, undo it on `Err`.
+
 ```rust
 // bad
-self.balance -= amount;
+self.balance = self.balance.checked_sub(amount).ok_or(Error::InsufficientBalance)?;
 let fee = self.fees.quote(amount)?;
 self.pending.push(Transfer::new(amount, fee));
 
 // good
+let balance = self.balance.checked_sub(amount).ok_or(Error::InsufficientBalance)?;
 let fee = self.fees.quote(amount)?;
-self.balance -= amount;
+self.balance = balance;
 self.pending.push(Transfer::new(amount, fee));
 ```
 
 ### RUST-127: Never discard an error silently
 
-Do not drop a `Result` with `let _ =`, a bare `.ok()` or `.unwrap_or_default()`. Propagate it, or log it where it is handled (see RUST-38). A swallowed error leaves the service running on state it wrongly believes changed.
+Every `Err` is returned, logged where it is handled (see RUST-38), or turned into a value the code then acts on. Do not throw one away, for example with `let _ =`, an unused `.ok()`, or a fallback such as `.unwrap_or_default()` that hides it. A swallowed error leaves the service running on state it wrongly believes changed.
+
+Turning an expected failure into an `Option` or a branch that the code handles is fine (see RUST-43, RUST-45 and RUST-46).
 
 ```rust
 // bad
 let _ = client.submit(tx).await;
-let depth = book.depth().unwrap_or_default();
+let cached = cache.read(key).unwrap_or_default();
 
 // good
 client.submit(tx).await?;
-let depth = book
-    .depth()
-    .inspect_err(|e| tracing::warn!(error = ?e, "depth unavailable, using zero"))
-    .unwrap_or_default();
+let cached = cache
+    .read(key)
+    .inspect_err(|e| tracing::warn!(error = ?e, "cache read failed, recomputing"))
+    .ok();
 ```
 
 ### RUST-39: Make async errors `Send + Sync + 'static`
@@ -448,10 +455,12 @@ The order changes from one process to the next. Do not let output, a test assert
 ```rust
 // bad
 let ids: Vec<_> = orders.keys().collect();
+let signature = signer.sign(&ids);
 
 // good
 let mut ids: Vec<_> = orders.keys().collect();
 ids.sort_unstable();
+let signature = signer.sign(&ids);
 ```
 
 ### RUST-57: Use sets for membership tests and deduplication
@@ -528,7 +537,7 @@ Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` fre
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
 
-Clamp values the code computed. Do not clamp a caller's argument to make it valid (see GEN-21).
+Use it on values the code computed, not on a caller's argument to make it valid (see GEN-21).
 
 ## Concurrency
 
@@ -890,7 +899,7 @@ Do not use statics or thread-locals where a consistent view matters for correctn
 
 ### RUST-124: Pass collaborators in, never read them from a global
 
-A function or type receives its clients, stores, signers and config as parameters or fields. It never reads them from a `static`, `OnceLock`, `LazyLock`, `lazy_static!` or thread-local. This applies to services as well as libraries.
+A function or type receives its clients, stores, signers and settings as parameters or fields (see GEN-19 for how much to pass). It never reads them from a `static`, `OnceLock`, `LazyLock`, `lazy_static!` or thread-local, and reads environment variables only at startup. This applies to services as well as libraries. See RUST-115 for other global state.
 
 A global cannot be swapped for a fake (see GEN-8), and nothing in a signature shows that the code behind it can sign or send a transaction.
 
@@ -908,8 +917,8 @@ async fn submit(tx: Transaction) -> Result<Digest, Error> {
 }
 
 // good
-async fn submit(client: &SuiClient, tx: Transaction) -> Result<Digest, Error> {
-    client.execute(tx).await
+async fn submit(submitter: &impl Submitter, tx: Transaction) -> Result<Digest, Error> {
+    submitter.submit(tx).await
 }
 ```
 

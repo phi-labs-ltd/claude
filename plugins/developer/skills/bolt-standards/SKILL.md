@@ -23,7 +23,7 @@ If a language is not listed, or its file has no rules yet, apply `general.md` an
 
 ## Rule IDs
 
-Every rule has a permanent ID in its heading, such as `PROTO-3`. Cite the ID whenever you mention a rule: in reviews, conflicts, or explanations.
+Every rule has a permanent ID in its heading, such as `PROTO-2`. Cite the ID whenever you mention a rule: in reviews, conflicts, or explanations.
 
 IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
 
@@ -40,7 +40,7 @@ IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
 
 ## Reviewing code
 
-Report each violation as the rule ID and title, the file and line, and the fix. For example: `PROTO-3 (Keep files of the same package in the same directory): acme/user/v1/user.proto:3, move it to ...`. Keep anything not backed by a written rule separate, labelled as a suggestion.
+Report each violation as the rule ID and title, the file and line, and the fix. For example: `PROTO-2 (Match the directory to the package): acme/user/user.proto:3, move it to acme/user/v1/`. Keep anything not backed by a written rule separate, labelled as a suggestion.
 
 ## Adding or changing a rule
 

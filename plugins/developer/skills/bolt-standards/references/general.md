@@ -8,7 +8,7 @@ Make code self-documenting through naming and structure. A comment earns its pla
 
 Do not add comments that narrate the current change ("now handles X") or label sections (`// helpers`).
 
-Exception: this rule does not apply to Protobuf, where comments are mandatory (see PROTO-58).
+Exception: this rule does not apply to Protobuf, where comments are mandatory (see PROTO-56).
 
 ### GEN-2: Do not keep commented-out code
 

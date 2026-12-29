@@ -1,6 +1,6 @@
 # Protobuf
 
-GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-58). Most examples below omit them for brevity.
+GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-56). Most examples below omit them for brevity.
 
 ## File structure
 
@@ -8,23 +8,21 @@ GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-58). Mo
 
 ### PROTO-2: Match the directory to the package
 
-`acme.user.v1` lives in `acme/user/v1/`, for example `acme/user/v1/user.proto`.
+`acme.user.v1` lives in `acme/user/v1/`, for example `acme/user/v1/user.proto`. This also keeps files of the same package in the same directory.
 
-### PROTO-3: Keep files of the same package in the same directory
-
-### PROTO-4: Keep files focused
+### PROTO-3: Keep files focused
 
 Large files with many unrelated messages cause dependency bloat.
 
-### PROTO-5: Limit line length
+### PROTO-4: Limit line length
 
 Keep lines to 80 characters where possible, and never over 120.
 
-### PROTO-6: Indent with 2 spaces
+### PROTO-5: Indent with 2 spaces
 
-### PROTO-7: Use `//` comments, not `/* */`
+### PROTO-6: Use `//` comments, not `/* */`
 
-### PROTO-8: Order elements consistently
+### PROTO-7: Order elements consistently
 
 1. License header (if applicable)
 2. File-level documentation (if applicable)
@@ -34,13 +32,13 @@ Keep lines to 80 characters where possible, and never over 120.
 6. Options
 7. Services (if any)
 8. Messages, each entity immediately followed by its related reference (`Ref`) messages
-9. Top-level enums (see PROTO-19 for when an enum may be nested)
+9. Top-level enums (see PROTO-18 for when an enum may be nested)
 
 This puts services, the primary API contract, first and keeps reference messages close to their entities.
 
 ## Package naming
 
-### PROTO-9: Use dot-delimited lowercase names
+### PROTO-8: Use dot-delimited lowercase names
 
 Follow `company.product.domain.version`.
 
@@ -50,49 +48,49 @@ syntax = "proto3";
 package acme.user.v1;
 ```
 
-### PROTO-10: Always include a version suffix
+### PROTO-9: Always include a version suffix
 
 Pre-release versions count too, for example `acme.billing.v2alpha1`.
 
-### PROTO-11: Avoid language keywords in package names
+### PROTO-10: Avoid language keywords in package names
 
 They can break generated code. For example, `internal` blocks Go imports.
 
 ## Message design
 
-### PROTO-12: Name messages in `PascalCase`
+### PROTO-11: Name messages in `PascalCase`
 
 For example `UserProfile`, `OrderItem`.
 
-### PROTO-13: Use singular nouns for non-repeated entities
+### PROTO-12: Use singular nouns for non-repeated entities
 
-### PROTO-14: Use specific message names
+### PROTO-13: Use specific message names
 
 Use `CreateUserRequest`, not `Request`.
 
-### PROTO-15: Treat abbreviations as single words
+### PROTO-14: Treat abbreviations as single words
 
 Use `GetDnsRequest`, not `GetDNSRequest`.
 
-### PROTO-16: Name fields in `snake_case`
+### PROTO-15: Name fields in `snake_case`
 
 For example `user_id`, `created_at`.
 
-### PROTO-17: Avoid abbreviations in field names
+### PROTO-16: Avoid abbreviations in field names
 
 Use `message`, not `msg`.
 
-### PROTO-18: Pluralize repeated fields
+### PROTO-17: Pluralize repeated fields
 
 For example `repeated User users`.
 
-### PROTO-19: Define messages and enums at the top level
+### PROTO-18: Define messages and enums at the top level
 
 Nest a type only when its parent is the sole user, such as a request-scoped type with no external meaning (`ListBooksRequest.OrderBy`).
 
 ## Field numbering
 
-### PROTO-20: Pick field numbers by encoding cost
+### PROTO-19: Pick field numbers by encoding cost
 
 | Numbers | Use |
 | --- | --- |
@@ -101,13 +99,13 @@ Nest a type only when its parent is the sole user, such as a request-scoped type
 | 19000-19999 | Never use, reserved by Protocol Buffers |
 | 536870912 and up | Never use, above the maximum field number (536870911) |
 
-### PROTO-21: Never reuse field numbers
+### PROTO-20: Never reuse field numbers
 
 Reusing a number corrupts data when decoding messages serialized with the old schema. Give each new field a number that has never been used.
 
 ## Field presence
 
-### PROTO-22: Use `optional` when unset and empty mean different things
+### PROTO-21: Use `optional` when unset and empty mean different things
 
 Implicit presence, the default for scalars, cannot distinguish an unset field from its zero value. Use `optional` when "not provided" differs from "provided as empty or zero". Message fields always have presence.
 
@@ -121,15 +119,15 @@ message Example {
 
 ## Enums
 
-### PROTO-23: Start enums with a zero value named `*_UNSPECIFIED`
+### PROTO-22: Start enums with a zero value named `*_UNSPECIFIED`
 
-Do not use `*_UNKNOWN` in new enums. Leave existing ones as they are, because renaming a value is a breaking change (see PROTO-42).
+Do not use `*_UNKNOWN` in new enums. Leave existing ones as they are, because renaming a value is a breaking change (see PROTO-41).
 
-### PROTO-24: Give the zero value no semantic meaning
+### PROTO-23: Give the zero value no semantic meaning
 
 It only indicates "not set".
 
-### PROTO-25: Prefix enum values with the enum name in `UPPER_SNAKE_CASE`
+### PROTO-24: Prefix enum values with the enum name in `UPPER_SNAKE_CASE`
 
 This avoids name collisions.
 
@@ -142,7 +140,7 @@ enum UserStatus {
 }
 ```
 
-### PROTO-26: Deprecate enum values, never remove them
+### PROTO-25: Deprecate enum values, never remove them
 
 ```proto
 enum Status {
@@ -152,19 +150,19 @@ enum Status {
 }
 ```
 
-### PROTO-27: Do not use `allow_alias`
+### PROTO-26: Do not use `allow_alias`
 
-### PROTO-28: Put enum value comments above the value
+### PROTO-27: Put enum value comments above the value
 
 Inline comments often do not appear in generated docs.
 
-### PROTO-29: Do not share one comment across several enum values
+### PROTO-28: Do not share one comment across several enum values
 
 A comment attaches only to the first value below it.
 
 ## Oneof
 
-### PROTO-30: Use `oneof` when exactly one of several fields should be set
+### PROTO-29: Use `oneof` when exactly one of several fields should be set
 
 Model mutually exclusive states this way rather than as separate fields. It makes the API self-documenting and prevents invalid states at the schema level. Setting any member clears the others. Readers cannot distinguish "not set" from "set to a field this version does not know".
 
@@ -187,13 +185,13 @@ message PaymentMethod {
 }
 ```
 
-### PROTO-31: Evolve a `oneof` only by adding new fields
+### PROTO-30: Evolve a `oneof` only by adding new fields
 
 Moving existing fields into a `oneof`, or removing fields from one, is unsafe.
 
 ## Maps
 
-### PROTO-32: Use only supported map types
+### PROTO-31: Use only supported map types
 
 Keys must be integral or string types, not floats, bytes, enums or messages. Values can be any type except another map.
 
@@ -204,13 +202,13 @@ message Project {
 }
 ```
 
-### PROTO-33: Do not rely on map iteration order
+### PROTO-32: Do not rely on map iteration order
 
 It is undefined.
 
 ## Well-known types
 
-### PROTO-34: Prefer the standard `google.protobuf` types
+### PROTO-33: Prefer the standard `google.protobuf` types
 
 | Type | Import | Use for |
 | --- | --- | --- |
@@ -220,27 +218,27 @@ It is undefined.
 | `google.protobuf.Struct` | `google/protobuf/struct.proto` | Dynamic JSON-like data |
 | `google.protobuf.Any` | `google/protobuf/any.proto` | Arbitrary message types |
 
-### PROTO-35: Use a custom empty message, not `google.protobuf.Empty`
+### PROTO-34: Use a custom empty message, not `google.protobuf.Empty`
 
 A custom message can gain fields later.
 
 ## Services and RPCs
 
-### PROTO-36: Declare at most one service per file
+### PROTO-35: Declare at most one service per file
 
-### PROTO-37: Name services in `PascalCase`, typically with a `Service` suffix
+### PROTO-36: Name services in `PascalCase`, typically with a `Service` suffix
 
-### PROTO-38: Name RPCs with `PascalCase` verbs
+### PROTO-37: Name RPCs with `PascalCase` verbs
 
 For example `GetUser`, `CreateOrder`, `ListProducts`.
 
-### PROTO-39: Use specific RPC names
+### PROTO-38: Use specific RPC names
 
 Use `ActivateUser`, not `SetUserStatus`.
 
-### PROTO-40: Name RPC messages `<Method>Request` and `<Method>Response`
+### PROTO-39: Name RPC messages `<Method>Request` and `<Method>Response`
 
-### PROTO-41: Give each RPC its own request and response types
+### PROTO-40: Give each RPC its own request and response types
 
 Never share them across RPCs, so that each can evolve independently.
 
@@ -254,7 +252,7 @@ service UserService {
 
 ## Evolution
 
-### PROTO-42: Never make a breaking change within a version
+### PROTO-41: Never make a breaking change within a version
 
 Avoid breaking changes like the plague: services running different schema versions stop working as expected. There are no exceptions.
 
@@ -266,18 +264,18 @@ Safe within a version:
 Never do these within a version, even though protobuf allows them on the wire, because they break generated code:
 
 - Add `optional` to an existing scalar field
-- Remove fields (PROTO-43) or enum values (PROTO-26)
-- Move fields into a `oneof` (PROTO-31)
-- Convert between compatible types, such as `int32` to `int64` (PROTO-44)
+- Remove fields (PROTO-42) or enum values (PROTO-25)
+- Move fields into a `oneof` (PROTO-30)
+- Convert between compatible types, such as `int32` to `int64` (PROTO-43)
 
-Breaking on the wire or in JSON, so these always need a new version (see PROTO-45):
+Breaking on the wire or in JSON, so these always need a new version (see PROTO-44):
 
 - Renumber fields
-- Change a field to an incompatible type (PROTO-44)
+- Change a field to an incompatible type (PROTO-43)
 - Rename fields or enum values
 - Change RPC signatures
 
-### PROTO-43: Deprecate fields, never remove them
+### PROTO-42: Deprecate fields, never remove them
 
 Keep deprecated fields indefinitely. Name the replacement in a comment.
 
@@ -290,9 +288,9 @@ message User {
 }
 ```
 
-### PROTO-44: Never change a field's type in place
+### PROTO-43: Never change a field's type in place
 
-Within a version, add a new field and deprecate the old one. Otherwise, make the change in a new version (see PROTO-45).
+Within a version, add a new field and deprecate the old one. Otherwise, make the change in a new version (see PROTO-44).
 
 ```proto
 message User {
@@ -308,15 +306,15 @@ enum UserRole {
 }
 ```
 
-### PROTO-45: Create a new version for any breaking change
+### PROTO-44: Create a new version for any breaking change
 
 Move from `v1` to `v2` for type changes, semantic changes or restructuring, even minimal ones. Versions are free, while keeping services compatible across a breaking change is a hassle and error-prone. Leave the old version working as it is.
 
-### PROTO-46: Never use `reserved`
+### PROTO-45: Never use `reserved`
 
 Reserving a field or enum value means removing it, which is a breaking change. Deprecate it instead. Leave any `reserved` statement that already exists in place, because deleting it would allow its numbers to be reused.
 
-### PROTO-47: Check schema changes with `buf breaking`
+### PROTO-46: Check schema changes with `buf breaking`
 
 Run it before finishing any `.proto` change:
 
@@ -328,7 +326,7 @@ It cannot detect semantic changes, so check for those by reading the diff.
 
 ## API design
 
-### PROTO-48: Use a field mask for partial updates
+### PROTO-47: Use a field mask for partial updates
 
 ```proto
 import "google/protobuf/field_mask.proto";
@@ -339,7 +337,7 @@ message UpdateUserRequest {
 }
 ```
 
-### PROTO-49: Use an enum instead of a boolean when the state might expand
+### PROTO-48: Use an enum instead of a boolean when the state might expand
 
 A boolean cannot gain a third state without a new field.
 
@@ -351,11 +349,11 @@ message User {
 
 // good
 message User {
-  UserStatus status = 1; // The enum from PROTO-25
+  UserStatus status = 1; // The enum from PROTO-24
 }
 ```
 
-### PROTO-50: Paginate list RPCs with page tokens
+### PROTO-49: Paginate list RPCs with page tokens
 
 ```proto
 message ListUsersRequest {
@@ -373,37 +371,35 @@ message ListUsersResponse {
 
 Documentation errors erode trust in the API and confuse implementers. Check these on every comment you write or review.
 
-### PROTO-51: Document implicit behaviour on the relevant field
+### PROTO-50: Document implicit behaviour on the relevant field
 
 Say so when an entity is auto-created, has reserved names, or has other special behaviour.
 
-### PROTO-52: Use one form of each term everywhere
+### PROTO-51: Use one form of each term everywhere
 
 For example, always write "shortname", never "short name".
 
-### PROTO-53: Leave no stale references
+### PROTO-52: Leave no stale references
 
 After renaming an entity or concept, update every comment that uses the old name.
 
-### PROTO-54: Write comments as full sentences ending with a period
-
-### PROTO-55: Leave no truncated comments
+### PROTO-53: Write comments as full sentences ending with a period
 
 Watch for comments cut off mid-sentence, such as "typically by the" with nothing after it.
 
-### PROTO-56: Use the correct article
+### PROTO-54: Use the correct article
 
 Write "an Environment", not "a Environment", and "an Image", not "a Image".
 
-### PROTO-57: Leave no typos
+### PROTO-55: Leave no typos
 
 They are common in large proto changes, so run a spellcheck or read the comments carefully.
 
-### PROTO-58: Comment every element
+### PROTO-56: Comment every element
 
 Every service, RPC, message, field, enum and enum value needs a comment. The schema is the API documentation, and its readers cannot see the code behind it.
 
-### PROTO-59: Include an example value in field comments
+### PROTO-57: Include an example value in field comments
 
 The type alone rarely shows the expected format: a `string` may hold a decimal, or an ID with a specific structure. State the format and give a realistic example. Message fields need no example, since their own fields carry them.
 

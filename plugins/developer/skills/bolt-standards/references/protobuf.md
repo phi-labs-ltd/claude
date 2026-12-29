@@ -374,6 +374,36 @@ buf breaking --against '.git#branch=main'
 
 It cannot detect semantic changes, so check for those by reading the diff.
 
+## Documentation
+
+Documentation errors erode trust in the API and confuse implementers. Check these on every comment you write or review.
+
+### PROTO-51: Document implicit behaviour on the relevant field
+
+For example, when an entity is auto-created, has reserved names, or behaves specially.
+
+### PROTO-52: Use one form of each term everywhere
+
+For example, always "shortname", not sometimes "short name".
+
+### PROTO-53: Leave no stale references
+
+After renaming an entity or concept, update every comment that uses the old name.
+
+### PROTO-54: Write comments as full sentences ending with a period
+
+### PROTO-55: Leave no truncated comments
+
+Watch for comments cut off mid-sentence, such as "typically by the" with nothing after it.
+
+### PROTO-56: Use the correct article
+
+"an Environment", not "a Environment". "an Image", not "a Image".
+
+### PROTO-57: Leave no typos
+
+They are common in large proto changes, so run a spellcheck or read the comments carefully.
+
 ## Buf commands
 
 ```bash

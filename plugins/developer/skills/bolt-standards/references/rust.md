@@ -635,6 +635,36 @@ Take the trait rather than the concrete type. `mockall` can generate the mock.
 
 Gate mock implementations behind it, so downstream crates can use them in their tests without shipping them in production builds.
 
+### RUST-116: Show logs in tests with `test-log`
+
+Never set up a `tracing` subscriber by hand in a test. Use `#[test_log::test]`, or `#[test_log::test(tokio::test)]` for async tests, with the `trace` feature enabled:
+
+```toml
+[dev-dependencies]
+test-log = { version = "0.2", features = ["trace"] }
+```
+
+To see trace logs, run `RUST_LOG=trace cargo test -- --nocapture`.
+
+### RUST-117: Assert explicit `tracing` calls with `tracing-test`
+
+When adding an explicit `tracing` call, test that it logs the expected message and fields.
+
+```rust
+#[test]
+#[traced_test]
+fn warns_on_failed_login() {
+    login("alice");
+
+    assert!(logs_contain("login failed"), "expected a failed login warning");
+    assert!(logs_contain("user_id=alice"), "expected the user ID as a field");
+}
+```
+
+- Use `#[traced_test]` instead of `#[test_log::test]` on these tests, not both. It prints the logs too.
+- Run the tests with `cargo nextest run`. Both crates install a global subscriber, so under `cargo test` they share a process and `#[traced_test]` can panic.
+- Tests in `tests/` need the `no-env-filter` feature of `tracing-test`, because it only captures logs from the test's own crate by default.
+
 ### RUST-101: Give every assertion a failure message
 
 `assert!` and `assert_eq!` should describe the actual and expected state.

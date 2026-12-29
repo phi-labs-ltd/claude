@@ -54,23 +54,31 @@ assert_eq!(bid_out, dec!(2.4955), "expected the bid to include the spread");
 
 Start the commit title with a type, such as `feat:`, `fix:`, `build:` or `chore:`.
 
-### GEN-7: Test with non-default, distinct values
+### GEN-7: Do not use zero values as test inputs
 
-Never use a type's default as a test input: `0`, an empty string, `false`, or the first enum variant. Code that ignores the input still produces the default, so the test passes on broken code.
+A zero value is what a type holds when nothing sets it: `0`, an empty string, `false`, `None`, or the zero value of a Protobuf enum. Code that ignores the input still produces it, so the test passes on broken code.
 
-Give each input a different value, so that swapped or reused arguments fail the test.
+Use one only when that value is the case under test, such as `rejects_empty_input`.
 
 ```rust
 // bad
 book.insert(1, 0);
 assert_eq!(book.get(1), 0, "expected the inserted quantity");
 
-let quote = Quote::new(dec!(100), dec!(100));
-
 // good
 book.insert(1, 5);
 assert_eq!(book.get(1), 5, "expected the inserted quantity");
+```
 
+### GEN-18: Give each test input a different value
+
+Swapped or reused arguments then fail the test.
+
+```rust
+// bad
+let quote = Quote::new(dec!(100), dec!(100));
+
+// good
 let quote = Quote::new(dec!(99.5), dec!(100.5));
 ```
 
@@ -82,7 +90,7 @@ For each dependency of the code under test, pick the first of these that is prac
 2. A fake: a lightweight working implementation, such as an in-memory store. Its owner maintains it next to the real one.
 3. A mock or stub, whose behaviour is scripted inside the test.
 
-A mock runs none of the real code, so the test keeps passing when the dependency's behaviour changes. Reach for one mainly to trigger a path that is hard to hit otherwise, such as a timeout.
+A mock runs none of the real code, so the test keeps passing when the dependency's behaviour changes. Use one only to inject a failure that is hard to trigger otherwise, such as a timeout, or when the dependency has no fake.
 
 ### GEN-9: Do not mock types we do not own
 
@@ -96,6 +104,8 @@ Check the fields the behaviour changes, not the whole object. A full equality ch
 
 Keep at most one test per type that compares the whole object, for the common case.
 
+Exception: when the whole object is the output under test, such as a conversion, a parse or a round-trip, compare all of it.
+
 ```rust
 // bad
 assert_eq!(account, Account { balance: dec!(2000), owner, created_at, tier }, "...");
@@ -106,29 +116,33 @@ assert_eq!(account.balance, dec!(2000), "expected the withdrawal to reduce the b
 
 ### GEN-11: Test one scenario per unit test
 
-A sign of a second scenario: the test calls the unit again after asserting on its output. Split it, and name each test after its scenario.
+A failing test then names the one behaviour that broke, and the scenarios after it still run.
 
-This applies to unit tests only. On-chain tests follow GEN-12.
+A sign of a second scenario: after asserting, the test calls the unit again with an unrelated input. Split it, and name each test after its scenario. Calls that set up state for the one assertion are part of the same scenario.
+
+This applies to unit tests, including Move `#[test]` functions and Foundry unit tests, which run in a local VM. On-chain tests follow GEN-12.
 
 ```rust
 // bad
 #[test]
-fn withdraw() {
-    assert!(account.withdraw(dec!(5)).is_ok(), "...");
-    assert!(account.withdraw(dec!(1)).is_err(), "...");
+fn parse() {
+    assert!(Price::parse("1.5").is_ok(), "...");
+    assert!(Price::parse("abc").is_err(), "...");
 }
 
 // good
 #[test]
-fn withdraws_within_balance() { ... }
+fn parses_a_decimal() { ... }
 
 #[test]
-fn rejects_an_overdraw() { ... }
+fn rejects_letters() { ... }
 ```
 
 ### GEN-12: Write one on-chain test per tested function
 
-Tests that execute on-chain are slow and expensive, and leave little room to run in parallel. Set the environment up once and check all the conditions of one function in the same test, instead of paying for the setup once per condition.
+An on-chain test sends transactions to a chain: a live network, a localnet or a fork.
+
+These tests are slow and expensive, and leave little room to run in parallel. Set the environment up once and check all the conditions of one function in the same test, instead of paying for the setup once per condition.
 
 ### GEN-13: Aim for deterministic tests
 
@@ -142,7 +156,7 @@ This is a goal, not a hard requirement: code that acts on-chain often has nowher
 
 ### GEN-14: Keep business logic pure and side effects at the edge
 
-Write the logic (pricing, quoting, validation, selection) as functions that only read their arguments and return a value. Do the I/O (RPC, database, chain calls, clock) in a thin outer layer that fetches the data, calls the logic and applies the result.
+Write the logic (pricing, quoting, validation, selection) as functions that do no I/O and read no clock or global state. Changing in-memory state they were passed is fine. Do the I/O (RPC, database, chain calls, clock) in a thin outer layer that fetches the data, calls the logic and applies the result.
 
 The logic can then be tested with plain values, without fakes or mocks.
 
@@ -173,9 +187,9 @@ async fn notify_expired(db: &Db, mailer: &Mailer) -> Result<(), Error> {
 
 ### GEN-15: Default flags to the safe behaviour
 
-A command that changes production or on-chain state must do nothing harmful when run with no flags. Default to a dry run that reports what would change, and require an explicit flag, such as `--execute`, to apply it.
+A CLI tool or script that changes production or on-chain state must do nothing harmful when run with no flags. Default to a dry run that reports what would change, and require an explicit flag, such as `--execute`, to apply it.
 
-Commands shown in documentation follow the same rule: copied as written, they must be safe.
+Documentation shows the dry-run form first, and labels the form that applies the change.
 
 ### GEN-16: Give environment-specific settings no default
 
@@ -183,22 +197,24 @@ Settings that differ per environment, such as the network, RPC URL, contract add
 
 ### GEN-17: Keep nesting to two levels
 
+A level is a control-flow block inside a function body: `if`, `match`, `for`, `while` or `loop`.
+
 Handle special cases and errors first with a guard clause that returns early, so the main logic stays flat and each check sits next to its error. Move deeper loops and branches into their own function.
 
 Keep an `if ... else` or `match` when the branches are equal alternatives of the core logic, not a special case.
 
 ```rust
 // bad
-if response.is_ok() {
-    if response.is_authorized() {
-        if !response.rows().is_empty() {
+if response.is_authorized() {
+    if !response.rows().is_empty() {
+        for row in response.rows() {
             ...
-        } else {
-            return Err(Error::Empty);
         }
     } else {
-        return Err(Error::Unauthorized);
+        return Err(Error::Empty);
     }
+} else {
+    return Err(Error::Unauthorized);
 }
 
 // good
@@ -208,5 +224,7 @@ if !response.is_authorized() {
 if response.rows().is_empty() {
     return Err(Error::Empty);
 }
-...
+for row in response.rows() {
+    ...
+}
 ```

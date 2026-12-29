@@ -417,7 +417,7 @@ Use these instead of `Vec<T>` or `String`, which carry spare capacity that is ne
 
 ### RUST-115: Use `rust_decimal` for decimal arithmetic
 
-Always use `Decimal`, not floating point, so results are exact to the digit. Its plain operators panic on overflow and division by zero, so RUST-64 applies to it too. RUST-66 and RUST-67 cover floats that a third-party API forces on us.
+Always use `Decimal`, not floating point, which cannot represent values such as 0.1 exactly. Its plain operators panic on overflow and division by zero, so RUST-64 applies to it too. RUST-66 and RUST-67 cover floats that a third-party API forces on us.
 
 ```rust
 // bad

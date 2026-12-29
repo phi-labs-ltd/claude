@@ -164,7 +164,7 @@ A comment attaches only to the first value below it.
 
 ### PROTO-30: Use `oneof` when exactly one of several fields should be set
 
-Setting any member clears the others. Readers cannot distinguish "not set" from "set to a field this version does not know".
+Model mutually exclusive states this way rather than as separate fields. It makes the API self-documenting and prevents invalid states at the schema level. Setting any member clears the others. Readers cannot distinguish "not set" from "set to a field this version does not know".
 
 ```proto
 message SearchQuery {
@@ -173,6 +173,14 @@ message SearchQuery {
     string text = 1;
     int64 id = 2;
     EmailFilter email = 3;
+  }
+}
+
+message PaymentMethod {
+  oneof method {
+    CreditCard credit_card = 1;
+    BankAccount bank_account = 2;
+    PayPalAccount paypal = 3;
   }
 }
 ```
@@ -241,6 +249,42 @@ For example `GetUser`, `CreateOrder`, `ListProducts`.
 ### PROTO-41: Give each RPC its own request and response types
 
 Never share them across RPCs, so that each can evolve independently.
+
+## API design
+
+### PROTO-48: Use a field mask for partial updates
+
+```proto
+import "google/protobuf/field_mask.proto";
+
+message UpdateUserRequest {
+  User user = 1;
+  google.protobuf.FieldMask update_mask = 2;
+}
+```
+
+### PROTO-49: Use an enum instead of a boolean when the state might expand
+
+A boolean cannot gain a third state without a new field.
+
+```proto
+// bad
+message User {
+  bool active = 1;
+}
+
+// good
+message User {
+  UserStatus status = 1;
+}
+
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  USER_STATUS_ACTIVE = 1;
+  USER_STATUS_INACTIVE = 2;
+  USER_STATUS_SUSPENDED = 3;
+}
+```
 
 ## Evolution
 

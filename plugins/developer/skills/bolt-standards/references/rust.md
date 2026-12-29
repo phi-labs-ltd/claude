@@ -441,7 +441,7 @@ Use it instead of chaining `min` and `max`. It panics if `min > max`, so validat
 
 ### RUST-70: Define a lock order
 
-When code takes more than one lock, always take them in the same order to prevent deadlocks. Document that order where the locks are declared.
+When code takes more than one lock, always take them in the same order to prevent deadlocks.
 
 ### RUST-71: Use atomics for shared primitives
 

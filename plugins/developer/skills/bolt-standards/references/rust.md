@@ -288,6 +288,8 @@ Every `Err` is returned, logged where it is handled (see RUST-38), or turned int
 
 Turning an expected failure into an `Option` or a branch that the code handles is fine (see RUST-43, RUST-45 and RUST-46).
 
+There are no exceptions. Even a failed `send` on a channel whose receiver is gone is acknowledged, for example with a log.
+
 ```rust
 // bad
 let _ = client.submit(tx).await;

@@ -604,8 +604,6 @@ Redact them, for example with the `secrecy` crate. `#[instrument]` records every
 
 Use `cargo nextest run`, locally and in CI, not `cargo test`. It runs each test in its own process, so tests cannot affect each other through global state.
 
-Exception: nextest does not run doctests, so run those with `cargo test --doc`.
-
 ### RUST-96: Structure tests as Arrange, Act, Assert
 
 ### RUST-97: Group tests in `mod` blocks named after the unit under test

@@ -52,7 +52,7 @@ package acme.user.v1;
 
 ### PROTO-10: Always include a version suffix
 
-For example `acme.user.v1` or `acme.billing.v2alpha1`.
+Pre-release versions count too, for example `acme.billing.v2alpha1`.
 
 ### PROTO-11: Avoid language keywords in package names
 
@@ -103,7 +103,7 @@ Nest a type only when its parent is the sole user, such as a request-scoped type
 
 ### PROTO-21: Never reuse field numbers
 
-Reusing a number corrupts data when decoding messages serialized with the old schema. Deprecated fields stay in the message and keep their number (see PROTO-43), so give a new field a number that has never been used.
+Reusing a number corrupts data when decoding messages serialized with the old schema. Give each new field a number that has never been used.
 
 ## Field presence
 
@@ -266,14 +266,14 @@ Safe within a version:
 Never do these within a version, even though protobuf allows them on the wire, because they break generated code:
 
 - Add `optional` to an existing scalar field
-- Remove fields or enum values, with or without `reserved`
-- Move fields into a `oneof`
-- Convert between compatible types (`int32` to `int64`)
+- Remove fields (PROTO-43) or enum values (PROTO-26)
+- Move fields into a `oneof` (PROTO-31)
+- Convert between compatible types, such as `int32` to `int64` (PROTO-44)
 
 Breaking on the wire or in JSON, so these always need a new version (see PROTO-45):
 
 - Renumber fields
-- Change a field to an incompatible type
+- Change a field to an incompatible type (PROTO-44)
 - Rename fields or enum values
 - Change RPC signatures
 
@@ -351,14 +351,7 @@ message User {
 
 // good
 message User {
-  UserStatus status = 1;
-}
-
-enum UserStatus {
-  USER_STATUS_UNSPECIFIED = 0;
-  USER_STATUS_ACTIVE = 1;
-  USER_STATUS_INACTIVE = 2;
-  USER_STATUS_SUSPENDED = 3;
+  UserStatus status = 1; // The enum from PROTO-25
 }
 ```
 
@@ -434,12 +427,11 @@ message Account {
 }
 ```
 
-## Buf commands
+## Other buf commands
 
 ```bash
-buf lint                                   # Lint protos
-buf format -w                              # Format in place
-buf breaking --against '.git#branch=main'  # Check for breaking changes
-buf generate                               # Generate code
-buf dep update                             # Update dependencies
+buf lint        # Lint protos
+buf format -w   # Format in place
+buf generate    # Generate code
+buf dep update  # Update dependencies
 ```

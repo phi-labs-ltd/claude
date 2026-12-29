@@ -28,7 +28,7 @@ Large files with many unrelated messages cause dependency bloat.
 6. Options
 7. Services (if any)
 8. Messages, each entity immediately followed by its related Ref messages
-9. Enums, standalone and not nested in messages
+9. Top-level enums (see [Nesting](#nesting) for when an enum may be nested)
 
 This puts services, the primary API contract, first and keeps reference messages close to their entities.
 
@@ -51,3 +51,48 @@ For example `acme.user.v1` or `acme.billing.v2alpha1`.
 ### Avoid language keywords in package names
 
 They can break generated code. For example, `internal` blocks Go imports.
+
+## Message design
+
+### Name messages in `PascalCase`
+
+- Use singular nouns for non-repeated entities: `UserProfile`, `OrderItem`.
+- Be specific: `CreateUserRequest`, not `Request`.
+- Treat abbreviations as single words: `GetDnsRequest`, not `GetDNSRequest`.
+
+### Name fields in `snake_case`
+
+- For example `user_id`, `created_at`.
+- Avoid abbreviations: `message`, not `msg`.
+- Pluralize repeated fields: `repeated User users`.
+
+### Nesting
+
+Define messages and enums at the top level unless they are used exclusively by the parent, such as request-scoped types with no external meaning (`ListBooksRequest.OrderBy`).
+
+## Field numbering
+
+### Pick field numbers by encoding cost
+
+| Numbers | Use |
+| --- | --- |
+| 1-15 | Frequently set fields (1 byte tag) |
+| 16-2047 | Standard fields (2 byte tag) |
+| 19000-19999 | Never use, reserved by Protocol Buffers |
+| 536870912 and up | Never use, above the maximum field number (536870911) |
+
+### Never reuse field numbers
+
+When removing a field, reserve both its number and its name. Reusing a number corrupts data when decoding messages serialized with the old schema.
+
+```proto
+message User {
+  reserved 4, 8 to 10;
+  reserved "legacy_field", "old_status";
+
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  string display_name = 5;
+}
+```

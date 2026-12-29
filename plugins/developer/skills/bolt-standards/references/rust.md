@@ -204,6 +204,18 @@ orders.iter().map(|o| o.clone()).filter(|o| o.is_open()).collect()
 orders.iter().filter(|o| o.is_open()).cloned().collect()
 ```
 
+### RUST-109: Give lifetimes meaningful names
+
+Use names such as `'src` or `'ctx`, not just `'a`.
+
+### RUST-110: Use `try_borrow()` and `try_borrow_mut()` on `RefCell`
+
+`borrow()` and `borrow_mut()` panic when the borrow conflicts with an existing one.
+
+### RUST-111: Shadow a variable when transforming it
+
+Write `let x = x.parse()?;` rather than inventing a second name, so the old value cannot be used by mistake.
+
 ## Errors and panics
 
 ### RUST-20: Return `Result<T, E>` from any fallible function
@@ -390,11 +402,41 @@ Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` fre
 
 Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
 
+## Concurrency
+
+### RUST-106: Define a lock order
+
+When code takes more than one lock, always take them in the same order to prevent deadlocks. Document that order where the locks are declared.
+
+### RUST-107: Use atomics for shared primitives
+
+Use `AtomicBool` or `AtomicUsize`, not a `Mutex` around a `bool` or `usize`.
+
+### RUST-108: Choose the memory ordering deliberately
+
+| Ordering | Use for |
+| --- | --- |
+| `Relaxed` | Standalone values, such as counters, that do not guard other data |
+| `Acquire` / `Release` | Publishing data from one thread to another |
+| `SeqCst` | Cases that need one global order across several atomics |
+
 ## Async
+
+### RUST-112: Keep CPU-bound work synchronous
+
+Async is for I/O. From async code, move CPU-bound work off the runtime with `tokio::task::spawn_blocking` or a dedicated thread pool. RUST-44 covers loops that mix some CPU work with awaits.
 
 ### RUST-35: Never hold a `Mutex` or `RwLock` guard across an `.await`
 
-Drop the guard first, or use `tokio::sync::Mutex` when the lock must span awaits.
+Limit the guard to its own scope, or use `tokio::sync::Mutex` when the lock must span awaits.
+
+```rust
+let price = {
+    let book = self.book.lock().unwrap();
+    book.best_price()
+};
+publish(price).await?;
+```
 
 ### RUST-36: Run independent futures concurrently
 
@@ -440,6 +482,14 @@ This lets them work with multi-threaded runtimes.
 ### RUST-44: Yield in CPU-heavy async loops
 
 Add `yield_now().await` points to long-running loops that do heavy CPU work between awaits, so that other tasks are scheduled fairly. Loops that await Tokio's own channels, sockets or timers do not need it, because Tokio already makes those yield.
+
+## Macros
+
+### RUST-113: Avoid macros unless necessary
+
+Prefer functions and generics.
+
+### RUST-114: Make macro input look like Rust
 
 ## Collections and allocation
 

@@ -620,7 +620,7 @@ mod tests {
 
 ### RUST-98: Keep unit tests in the same module as the code
 
-They can reach private functions there. Focus them on edge cases and errors.
+Focus them on edge cases and errors. They still call only the public API (see RUST-121).
 
 ### RUST-99: Put integration tests in `tests/`
 
@@ -674,6 +674,27 @@ assert_eq!(server(&config).port(), 50051, "expected the configured port");
 // good
 let config = GrpcServerConfig::sample().with_port(50443u16);
 assert_eq!(server(&config).port(), 50443, "expected the configured port");
+```
+
+### RUST-121: Test only through the public API
+
+A test never calls a private function or reads a private field, even though a test in the same module can. Drive the behaviour through the items the rest of the code can use: `pub`, `pub(crate)` or `pub(super)`. Tests of private items break on every refactor, even when the behaviour is unchanged.
+
+Do not widen an item's visibility just to test it (see RUST-17). If a private function is too hard to exercise from outside, it is a unit of its own: move it into its own module or type with a public API, and test it there.
+
+```rust
+// bad
+#[test]
+fn rounds_half_up() {
+    assert_eq!(round_tick(dec!(1.25)), dec!(1.3), "expected half to round up");
+}
+
+// good
+#[test]
+fn quotes_on_the_tick() {
+    let quote = Quoter::new(dec!(0.1)).quote(dec!(1.25));
+    assert_eq!(quote.price, dec!(1.3), "expected the price to round half up to the tick");
+}
 ```
 
 ### RUST-104: Test error messages with `err.to_string()` when the error is not `PartialEq`

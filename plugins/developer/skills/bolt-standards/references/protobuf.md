@@ -101,7 +101,7 @@ Define messages and enums at the top level unless they are used exclusively by t
 
 ### PROTO-21: Never reuse field numbers
 
-When removing a field, reserve both its number and its name. Reusing a number corrupts data when decoding messages serialized with the old schema.
+Reusing a number corrupts data when decoding messages serialized with the old schema. In a published API, never remove or reserve a field; deprecate it instead (see PROTO-43). Only when removing a field from an API that was never published, reserve both its number and its name.
 
 ```proto
 message User {
@@ -112,5 +112,184 @@ message User {
   string email = 2;
   string name = 3;
   string display_name = 5;
+}
+```
+
+## Field presence
+
+### PROTO-22: Use `optional` when unset and empty mean different things
+
+Implicit presence, the default for scalars, cannot distinguish an unset field from its zero value. Use `optional` when "not provided" differs from "provided as empty or zero". Message fields always have presence.
+
+```proto
+message Example {
+  string name = 1;              // Implicit: "" means unset or empty
+  optional string nickname = 2; // Explicit: can detect unset vs ""
+  Address address = 3;          // Message: has presence
+}
+```
+
+## Enums
+
+```proto
+enum UserStatus {
+  USER_STATUS_UNSPECIFIED = 0;
+  USER_STATUS_ACTIVE = 1;
+  USER_STATUS_INACTIVE = 2;
+  USER_STATUS_SUSPENDED = 3;
+}
+```
+
+### PROTO-23: Start enums with a zero value named `*_UNSPECIFIED` or `*_UNKNOWN`
+
+### PROTO-24: Give the zero value no semantic meaning
+
+It only indicates "not set".
+
+### PROTO-25: Prefix enum values with the enum name in `UPPER_SNAKE_CASE`
+
+This avoids name collisions.
+
+### PROTO-26: Never delete an enum value without reserving it
+
+Prefer marking it `deprecated`. If a value does go, reserve both its number and its name.
+
+```proto
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_LEGACY = 2 [deprecated = true];
+
+  reserved 3;
+  reserved "STATUS_REMOVED";
+}
+```
+
+### PROTO-27: Do not use `allow_alias`
+
+### PROTO-28: Put enum value comments above the value
+
+Inline comments often do not appear in generated docs.
+
+### PROTO-29: Do not share one comment across several enum values
+
+A comment attaches only to the first value below it.
+
+## Oneof
+
+### PROTO-30: Use `oneof` when exactly one of several fields should be set
+
+Setting any member clears the others. Readers cannot distinguish "not set" from "set to a field this version does not know".
+
+```proto
+message SearchQuery {
+  oneof query {
+    option (buf.validate.oneof).required = true;
+    string text = 1;
+    int64 id = 2;
+    EmailFilter email = 3;
+  }
+}
+```
+
+### PROTO-31: Evolve a `oneof` only by adding new fields
+
+Moving existing fields into a `oneof`, or removing fields from one, is unsafe.
+
+## Maps
+
+```proto
+message Project {
+  map<string, string> labels = 1;
+  map<string, User> members = 2;
+}
+```
+
+### PROTO-32: Use only supported map types
+
+Keys must be integral or string types, not floats, bytes, enums or messages. Values can be any type except another map.
+
+### PROTO-33: Do not rely on map iteration order
+
+It is undefined.
+
+## Well-known types
+
+### PROTO-34: Prefer the standard `google.protobuf` types
+
+| Type | Use for |
+| --- | --- |
+| `google.protobuf.Timestamp` | Points in time |
+| `google.protobuf.Duration` | Time spans |
+| `google.protobuf.FieldMask` | Partial updates |
+| `google.protobuf.Struct` | Dynamic JSON-like data |
+| `google.protobuf.Any` | Arbitrary message types |
+
+### PROTO-35: Use a custom empty message, not `google.protobuf.Empty`
+
+A custom message can gain fields later.
+
+## Services and RPCs
+
+```proto
+service UserService {
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+}
+```
+
+### PROTO-36: Declare at most one service per file
+
+### PROTO-37: Name services in `PascalCase`, typically with a `Service` suffix
+
+### PROTO-38: Name RPCs with `PascalCase` verbs
+
+For example `GetUser`, `CreateOrder`, `ListProducts`.
+
+### PROTO-39: Use specific RPC names
+
+`ActivateUser`, not `SetUserStatus`.
+
+### PROTO-40: Name RPC messages `<Method>Request` and `<Method>Response`
+
+### PROTO-41: Give each RPC its own request and response types
+
+Never share them across RPCs, so that each can evolve independently.
+
+## Evolution
+
+### PROTO-42: Avoid breaking changes like the plague
+
+Consumers we do not control may still use the old schema. Look for an additive alternative first, and if there is none, stop and raise it with the user.
+
+### PROTO-43: Deprecate fields, never remove them
+
+Keep deprecated fields indefinitely in published APIs. Do not replace them with `reserved`, which is a breaking change. Name the replacement in a comment.
+
+```proto
+message User {
+  string id = 1;
+  // Deprecated: Use display_name instead.
+  string name = 2 [deprecated = true];
+  string display_name = 3;
+}
+```
+
+### PROTO-44: Change a field's type by adding a new field
+
+Deprecate the old field and leave its type alone.
+
+```proto
+message User {
+  // Deprecated: Use user_role instead.
+  string role = 3 [deprecated = true];
+  UserRole user_role = 4;
+}
+
+enum UserRole {
+  USER_ROLE_UNSPECIFIED = 0;
+  USER_ROLE_ADMIN = 1;
+  USER_ROLE_MEMBER = 2;
 }
 ```

@@ -1,6 +1,6 @@
 # Rust
 
-### Convert types with standard traits
+### RUST-1: Convert types with standard traits
 
 Implement the standard trait rather than a free function or inherent method, so conversions compose with `?`, `.into()` and generic bounds.
 
@@ -22,18 +22,22 @@ impl From<Order> for proto::Order { ... }
 
 Exception: the orphan rule blocks the impl because both types are foreign.
 
-### No module-level doc comments
+### RUST-2: No module-level doc comments
 
 Do not write `//!` comments.
 
-### Prefer combinators and iterators over manual plumbing
+### RUST-3: Prefer combinators over manual matching
 
-Use `?`, `map`, `and_then`, `ok_or` and `unwrap_or_default` where they read better than a `match` or `if let` chain, and iterator adaptors where they are clearer than index loops.
+Use `?`, `map`, `and_then`, `ok_or` and `unwrap_or_default` where they read better than a `match` or `if let` chain.
 
-### Implement `Default` for default values
+### RUST-4: Prefer iterator adaptors over index loops
+
+Use them where they are clearer than the loop.
+
+### RUST-5: Implement `Default` for default values
 
 Use `impl Default` (or derive it), not a constructor such as `fn empty()`.
 
-### Do not clone to dodge the borrow checker
+### RUST-6: Do not clone to dodge the borrow checker
 
 Restructure ownership or borrow instead of adding a `clone()` just to make it compile.

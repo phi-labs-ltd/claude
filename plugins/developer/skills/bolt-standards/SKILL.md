@@ -11,15 +11,25 @@ The single source of truth for code conventions across Bolt repos. The rules liv
 
 Always read `references/general.md`, then the file for each language you are touching:
 
-| Language | Files | Rules |
-| --- | --- | --- |
-| All | any | `references/general.md` |
-| Rust | `.rs`, `Cargo.toml` | `references/rust.md` |
-| Protobuf | `.proto`, `buf.yaml`, `buf.gen.yaml` | `references/protobuf.md` |
-| Solidity | `.sol`, `foundry.toml` | `references/solidity.md` |
-| Move | `.move`, `Move.toml` | `references/move.md` |
+| Language | Files | Rules | ID prefix |
+| --- | --- | --- | --- |
+| All | any | `references/general.md` | `GEN` |
+| Rust | `.rs`, `Cargo.toml` | `references/rust.md` | `RUST` |
+| Protobuf | `.proto`, `buf.yaml`, `buf.gen.yaml` | `references/protobuf.md` | `PROTO` |
+| Solidity | `.sol`, `foundry.toml` | `references/solidity.md` | `SOL` |
+| Move | `.move`, `Move.toml` | `references/move.md` | `MOVE` |
 
 If a language is not listed, or its file has no rules yet, apply `general.md` and match the surrounding code. Do not present your own preferences as Bolt standards.
+
+## Rule IDs
+
+Every rule has a permanent ID in its heading, such as `PROTO-3`. Cite the ID whenever you mention a rule: in reviews, conflicts, or explanations.
+
+IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
+
+- Give a new rule the next unused number for its prefix, wherever it sits in the file. Numbers need not be in reading order.
+- Never renumber or reuse an ID. When a rule is removed, keep its heading and replace the body with "Retired." and the reason.
+- Keep one requirement per rule, so that an ID points at exactly one thing.
 
 ## Writing code
 
@@ -30,7 +40,7 @@ If a language is not listed, or its file has no rules yet, apply `general.md` an
 
 ## Reviewing code
 
-Report each violation with the file and line, the title of the rule it breaks, and the fix. Keep anything not backed by a written rule separate, labelled as a suggestion.
+Report each violation as the rule ID and title, the file and line, and the fix. For example: `PROTO-3 (Keep files of the same package in the same directory): acme/user/v1/user.proto:3, move it to ...`. Keep anything not backed by a written rule separate, labelled as a suggestion.
 
 ## Adding or changing a rule
 
@@ -40,7 +50,7 @@ Only add rules the user has asked for or approved, because every repo inherits t
 2. Use this format, dropping the example if the rule is obvious without one:
 
    ````markdown
-   ### Short imperative title
+   ### <PREFIX>-<next number>: Short imperative title
 
    What to do, and why it matters. Any exceptions.
 
@@ -53,7 +63,5 @@ Only add rules the user has asked for or approved, because every repo inherits t
    ```
    ````
 
-3. For a new language, create `references/<language>.md`, add a row to the table above, and add the language to this skill's `description` so it triggers on those files.
+3. For a new language, create `references/<language>.md`, add a row with a new ID prefix to the table above, and add the language to this skill's `description` so it triggers on those files.
 4. Bump `version` in `plugins/developer/.claude-plugin/plugin.json`.
-
-Leave out anything a formatter or linter already enforces; that belongs in its config.

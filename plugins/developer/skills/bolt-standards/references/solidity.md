@@ -51,13 +51,13 @@ contract SecureVault is ReentrancyGuard {
 
 ### SOL-4: Restrict privileged functions with access modifiers
 
-Without a modifier, anyone can call the function. This includes `_authorizeUpgrade` in UUPS contracts.
+Without a modifier, anyone can call the function. In UUPS contracts, restrict `_authorizeUpgrade` as well, or anyone can upgrade the contract.
 
 ### SOL-5: Add `nonReentrant` to functions that make external calls
 
 Use OpenZeppelin's `ReentrancyGuard` in addition to SOL-3, not instead of it, as in the example there. Checks-effects-interactions in one function does not stop the callee from entering another function that shares the same state, so guard those functions too.
 
-The guard only covers its own contract and does not protect `view` functions, which other contracts may read mid-update.
+The guard only covers its own contract. Add `nonReentrantView` to `view` functions that other contracts may read mid-update.
 
 ## Compiler limits
 

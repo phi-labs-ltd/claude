@@ -47,7 +47,7 @@ assert_eq!(bid_out, bid * factor / dec!(10000));
 assert_eq!(vol, state.sigma_sq_fast.sqrt());
 
 // good
-assert_eq!(bid_out, dec!(2.4955));
+assert_eq!(bid_out, dec!(2.4955), "expected the bid to include the spread");
 ```
 
 ### GEN-6: Use Conventional Commits

@@ -14,7 +14,7 @@ Use the ecosystem's established patterns for access control, capability passing 
 
 Make a function `public`, so other modules and PTBs can compose it, or `entry`, for a transaction endpoint only.
 
-Use `entry` only for convenience endpoints that are intentionally not composable, such as the wrapper in MOVE-3. Exception: a function that takes `Random` must be `entry`, because the compiler rejects it as `public`.
+Use `entry` only for convenience endpoints that are intentionally not composable, such as the wrapper in MOVE-3. Exception: a function that takes `Random` must be `entry`, never `public`, because a calling module could inspect the result and abort when it does not like it. The compiler only warns about this.
 
 ```move
 // bad
@@ -27,7 +27,7 @@ entry fun do_something_and_keep(ctx: &mut TxContext) { }
 
 ### MOVE-3: Return objects instead of transferring them internally
 
-A `public` function returns its result, so the caller decides what to do with it. If a convenience endpoint is needed, add a separate `entry` wrapper.
+A `public` function returns its result, so the caller decides what to do with it. If a convenience endpoint is needed, add a separate `entry` wrapper. Functions that create and share an object are exempt.
 
 ```move
 // bad
@@ -103,7 +103,7 @@ public struct LeveledUp has copy, drop { player: ID, new_level: u64 }
 public fun username(p: &Player): String { p.username }
 public fun xp(p: &Player): u64 { p.xp }
 public fun level(p: &Player): u64 { p.level }
-public fun xp_mut(p: &mut Player): &mut u64 { &mut p.xp }
+public(package) fun xp_mut(p: &mut Player): &mut u64 { &mut p.xp }
 ```
 
 ### MOVE-5: Name error constants `E` plus PascalCase
@@ -120,7 +120,7 @@ Default to an `#[error]` constant of type `vector<u8>`. If a message is not want
 
 ### MOVE-7: Name getters after the field
 
-Do not use a `get_` prefix. Append `_mut` to a mutable getter.
+Do not use a `get_` prefix. Append `_mut` to a mutable getter, and make it `public(package)`, because a `public` one lets any module set the value.
 
 | Bad | Good |
 | --- | --- |
@@ -222,7 +222,7 @@ id.delete();
 let value = payment.value();
 let balance = payment.into_balance();
 pool.reserve.join(balance);
-let coin = coin::from_balance(pool.reserve.split(amount), ctx);
+let coin = pool.reserve.split(amount).into_coin(ctx);
 ```
 
 Chain calls where it stays readable:
@@ -317,7 +317,7 @@ vec.do_ref!(|e| call_function(e));
 32u8.do!(|_| do_action());
 let squares = vector::tabulate!(5, |i| i * i);
 let sum = source.fold!(0, |acc, v| acc + v);
-let filtered = source.filter!(|e| e > 10);
+let filtered = source.filter!(|e| *e > 10);
 ```
 
 ### MOVE-26: Ignore unused fields with `..` when destructuring
@@ -472,7 +472,8 @@ Owned object, updated by its owner:
 fun owner_can_update_item() {
     let owner = @0xA;
     let mut scenario = test_scenario::begin(owner);
-    app::create_item("sword", scenario.ctx());
+    let item = app::create_item("sword", scenario.ctx());
+    transfer::public_transfer(item, owner);
 
     scenario.next_tx(owner);
     let mut item = scenario.take_from_sender<Item>();
@@ -492,7 +493,7 @@ fun non_owner_cannot_update_item() {
     let owner = @0xA;
     let attacker = @0xB;
     let mut scenario = test_scenario::begin(owner);
-    app::create_shared_item("shield", scenario.ctx());
+    app::create_and_share_item("shield", scenario.ctx());
 
     scenario.next_tx(attacker);
     let mut item = scenario.take_shared<Item>();

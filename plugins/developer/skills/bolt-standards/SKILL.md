@@ -36,7 +36,7 @@ IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
 - Read the rules before writing, and check your diff against them before finishing.
 - Apply them to code you add or change. Leave existing violations alone unless asked to fix them, and mention them if they matter; drive-by cleanups make diffs hard to review.
 - A language rule beats a general rule when they conflict.
-- These rules beat a repo's own `CLAUDE.md` and linter config, so that every repo stays consistent. When they conflict, follow the rule here and tell the user, so the repo gets fixed. Do not silence the linter or edit its config unless asked.
+- These rules beat a repo's own `CLAUDE.md` and linter config, so that every repo stays consistent. When they conflict, follow the rule here and tell the user, so the repo gets fixed. Do not silence the linter or loosen its config. Adding a lint setting that a rule here requires is fine.
 
 ## Reviewing code
 

@@ -171,7 +171,9 @@ Name the methods `iter()`, `iter_mut()` and `into_iter()`. Name an iterator type
 
 Use `HttpServer`, not `HTTPServer`.
 
-### RUST-29: Keep identifiers to two compound words or fewer
+### RUST-29: Keep identifiers to two words or fewer
+
+Test names are exempt.
 
 ### RUST-30: Avoid weasel words in names
 
@@ -224,13 +226,13 @@ let config = load_config(path).map_err(Error::Config)?;
 
 let cached = cache
     .read(key)
-    .inspect_err(|e| tracing::warn!(error = %e, "cache read failed, recomputing"))
+    .inspect_err(|e| tracing::warn!(error = ?e, "cache read failed, recomputing"))
     .ok();
 ```
 
 ### RUST-39: Make async errors `Send + Sync + 'static`
 
-This lets them cross `.await` boundaries.
+This lets spawned tasks return them, and callers box them as `dyn Error + Send + Sync`.
 
 ### RUST-40: Panic on detected programming bugs
 
@@ -279,15 +281,15 @@ The plain variants evaluate the fallback even when it is not needed.
 | --- | --- |
 | `unwrap_or(expensive_call())` | `unwrap_or_else(\|\| expensive_call())` |
 | `ok_or(format!(...))` | `ok_or_else(\|\| format!(...))` |
-| `map_or(String::new(), \|v\| ...)` | `map_or_else(\|e\| ..., \|v\| ...)` |
+| `map_or(expensive_default(), \|v\| ...)` | `map_or_else(\|\| expensive_default(), \|v\| ...)` |
 
 ### RUST-45: Use `let ... else` for early returns
 
-It keeps the happy path flat and readable. It discards the original error, so use `?` when the error should be propagated (see RUST-38).
+It keeps the happy path flat and readable. On a `Result` it discards the original error, so use `?` when the error should be propagated (see RUST-38).
 
 ```rust
-let Ok(price) = parse_price(raw) else {
-    return Err(Error::InvalidPrice);
+let Some(price) = book.best_price() else {
+    return Ok(None);
 };
 ```
 
@@ -359,7 +361,7 @@ process(orders.iter().map(to_item));
 
 ### RUST-54: Use `.sum()` instead of a summing `.fold()`
 
-Do not write `.fold(0, |acc, x| acc + x)`.
+Do not write `.fold(0, |acc, x| acc + x)`. Where the total can overflow, use `try_fold` with `checked_add` (see RUST-65).
 
 ## Collections and allocation
 
@@ -559,7 +561,7 @@ Use `#[serde(rename_all = "camelCase")]` rather than giving the Rust fields non-
 
 ### RUST-89: Use `tracing` for production diagnostics
 
-Never use `println!` or `eprintln!`.
+Never use `println!` or `eprintln!`, except for the output of a CLI and `cargo::` directives in `build.rs`.
 
 ### RUST-90: Record structured fields, not interpolated strings
 
@@ -662,7 +664,7 @@ Each file in `tests/` is compiled as its own crate, and by default only logs fro
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 ```
 
-This also prints the logs of every dependency, so leave it off for crates that only have unit tests.
+This also prints the logs of every dependency. In a workspace, Cargo unifies features, so once one crate enables it, it applies to all crates tested together. Do not write tests that rely on dependency logs being hidden.
 
 ### RUST-106: Assert explicit `tracing` calls
 

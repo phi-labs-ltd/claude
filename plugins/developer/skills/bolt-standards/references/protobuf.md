@@ -164,7 +164,7 @@ A comment attaches only to the first value below it.
 
 ### PROTO-29: Use `oneof` when exactly one of several fields should be set
 
-Model mutually exclusive states this way rather than as separate fields. It makes the API self-documenting and prevents invalid states at the schema level. Setting any member clears the others. Readers cannot distinguish "not set" from "set to a field this version does not know".
+Model mutually exclusive states this way rather than as separate fields. It makes the API self-documenting and prevents invalid states at the schema level. Setting any member clears the others. A plain `oneof` also allows none to be set, so add `(buf.validate.oneof).required` to enforce exactly one. Readers cannot distinguish "not set" from "set to a field this version does not know".
 
 ```proto
 message SearchQuery {
@@ -178,6 +178,7 @@ message SearchQuery {
 
 message PaymentMethod {
   oneof method {
+    option (buf.validate.oneof).required = true;
     CreditCard credit_card = 1;
     BankAccount bank_account = 2;
     PayPalAccount paypal = 3;
@@ -193,7 +194,7 @@ Moving existing fields into a `oneof`, or removing fields from one, is unsafe.
 
 ### PROTO-31: Use only supported map types
 
-Keys must be integral or string types, not floats, bytes, enums or messages. Values can be any type except another map.
+Keys must be integral, `bool` or string types, not floats, bytes, enums or messages. Values can be any type except another map.
 
 ```proto
 message Project {
@@ -265,12 +266,12 @@ Never do these within a version, even though protobuf allows them on the wire, b
 
 - Add `optional` to an existing scalar field
 - Remove fields (PROTO-42) or enum values (PROTO-25)
-- Move fields into a `oneof` (PROTO-30)
 - Convert between compatible types, such as `int32` to `int64` (PROTO-43)
 
 Breaking on the wire or in JSON, so these always need a new version (see PROTO-44):
 
 - Renumber fields
+- Move fields into a `oneof` (PROTO-30)
 - Change a field to an incompatible type (PROTO-43)
 - Rename fields or enum values
 - Change RPC signatures
@@ -414,11 +415,11 @@ message Account {
 
 // good
 message Account {
-  // Available balance as a decimal string, in whole tokens.
-  // Example: "1050.25".
+  // This is the available balance as a decimal string, in tokens, not base units.
+  // For example, it can be "1050.25".
   string balance = 1;
-  // Unique account ID, prefixed with "acc_".
-  // Example: "acc_7f3k9q2m".
+  // This is the unique account ID, which starts with "acc_".
+  // For example, it can be "acc_7f3k9q2m".
   string id = 2;
 }
 ```

@@ -189,7 +189,9 @@ Write `let x = x.parse()?;` rather than inventing a second name, so the old valu
 
 ## Comments
 
-### RUST-33: Do not write module-level doc comments (`//!`)
+### RUST-33: Do not write doc comments (`///`, `//!`)
+
+This includes public items. Where GEN-1 allows a comment, use `//`.
 
 ## Errors and panics
 
@@ -601,8 +603,6 @@ Redact them, for example with the `secrecy` crate. `#[instrument]` records every
 ### RUST-95: Run tests with `cargo nextest`
 
 Use `cargo nextest run`, locally and in CI, not `cargo test`. It runs each test in its own process, so tests cannot affect each other through global state.
-
-Exception: nextest does not run doctests, so run those with `cargo test --doc`.
 
 ### RUST-96: Structure tests as Arrange, Act, Assert
 

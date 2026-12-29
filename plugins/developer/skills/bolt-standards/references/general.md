@@ -120,6 +120,8 @@ A failing test then names the one behaviour that broke, and the scenarios after 
 
 A sign of a second scenario: after asserting, the test calls the unit again with an unrelated input. Split it, and name each test after its scenario. Calls that set up state for the one assertion are part of the same scenario.
 
+A table-driven test is one scenario: a loop over a table of cases that all check the same behaviour. Name each case in the failure message, so a failure says which one broke.
+
 This applies to unit tests, including Move `#[test]` functions and Foundry unit tests, which run in a local VM. On-chain tests follow GEN-12.
 
 ```rust

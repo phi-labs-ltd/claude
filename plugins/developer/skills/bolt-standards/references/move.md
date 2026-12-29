@@ -8,6 +8,167 @@ These rules target Sui Move. When the Sui documentation MCP server (https://sui.
 
 Use the ecosystem's established patterns for access control, capability passing and error codes rather than inventing a local scheme.
 
+## Object design
+
+### MOVE-12: Do not add `store` to objects that need custom transfer rules
+
+Once an object has `store`, any module can call `public_transfer` on it, which bypasses your enforcement logic permanently.
+
+### MOVE-13: Do not use `VecMap` for large collections
+
+It has O(n) lookup and is stored inline, so it quickly hits the 256 KB object size limit. Use `Table` or another collection backed by dynamic fields.
+
+### MOVE-14: Choose the dynamic field type by what it holds
+
+Use `dynamic_object_field` when the child must stay queryable by ID in explorers. Use `dynamic_field` for plain values.
+
+### MOVE-15: Remove dynamic fields before deleting their parent object
+
+Any field left behind becomes permanently inaccessible.
+
+### MOVE-16: Prefer immutable references on shared objects
+
+Take `&T` rather than `&mut T` where possible, to maximize parallel execution.
+
+## Display
+
+### MOVE-17: Use `sui::display_registry`, not `sui::display`
+
+`sui::display` is the legacy V1 module. Existing V1 displays were moved to Display V2 by a system snapshot migration.
+
+### MOVE-18: Share the display after setting its fields
+
+Call `display_registry::share(display)`. A display that is not shared cannot be discovered.
+
+## Syntax
+
+These rules assume the 2024 edition.
+
+### MOVE-19: Use method syntax
+
+```move
+// bad
+tx_context::sender(ctx);
+object::delete(id);
+let value = coin::value(&payment);
+let balance = coin::into_balance(payment);
+balance::join(&mut pool.reserve, balance);
+let coin = coin::from_balance(balance::split(&mut pool.reserve, amount), ctx);
+
+// good
+ctx.sender();
+id.delete();
+let value = payment.value();
+let balance = payment.into_balance();
+pool.reserve.join(balance);
+let coin = coin::from_balance(pool.reserve.split(amount), ctx);
+```
+
+Chain calls where it stays readable:
+
+```move
+let balance = payment.split(amount, ctx).into_balance();
+```
+
+### MOVE-20: Use vector literals
+
+```move
+// bad
+let mut v = vector::empty();
+vector::push_back(&mut v, 10);
+
+// good
+let mut v = vector[10];
+```
+
+### MOVE-21: Use index syntax for collections
+
+```move
+// bad
+let first = vector::borrow(&v, 0);
+let val = vec_map::get(&map, &key);
+
+// good
+let first = &v[0];
+let val = &map[&key];
+```
+
+### MOVE-22: Use quoted string literals
+
+Do not use `string::utf8()` or convert a byte string. The expected type decides between `String` and `ascii::String`, so annotate it when it cannot be inferred. Otherwise the literal defaults to `vector<u8>` with a warning.
+
+```move
+// bad
+let s = string::utf8(b"hello");
+let s = "hello";
+
+// good
+let s: String = "hello";
+let ascii: std::ascii::String = "hello";
+fun name(): String { "hello" }
+```
+
+Convert explicitly when the bytes are not known at compile time:
+
+```move
+let s = bytes.to_string();
+let ascii = bytes.to_ascii_string();
+```
+
+### MOVE-23: Use option macros
+
+Do not pair `is_some` with `destroy_some`.
+
+```move
+// bad
+if (opt.is_some()) {
+    let value = opt.destroy_some();
+    call_function(value);
+};
+let value = if (opt.is_some()) { opt.destroy_some() } else { default };
+
+// good
+opt.do!(|value| call_function(value));
+let value = opt.destroy_or!(default);
+```
+
+### MOVE-24: Use loop macros instead of manual counters
+
+| Task | Macro |
+| --- | --- |
+| Repeat, or iterate from 0 to n - 1 | `n.do!(\|i\| ...)` |
+| Visit each element by reference | `vec.do_ref!(\|e\| ...)` |
+| Build a vector from a range | `vector::tabulate!(n, \|i\| ...)` |
+| Reduce to one value | `vec.fold!(init, \|acc, e\| ...)` |
+| Keep matching elements (requires `T: drop`) | `vec.filter!(\|e\| ...)` |
+
+```move
+// bad
+let mut i = 0;
+while (i < vec.length()) {
+    call_function(&vec[i]);
+    i = i + 1;
+};
+
+// good
+vec.do_ref!(|e| call_function(e));
+
+32u8.do!(|_| do_action());
+let squares = vector::tabulate!(5, |i| i * i);
+let sum = source.fold!(0, |acc, v| acc + v);
+let filtered = source.filter!(|e| e > 10);
+```
+
+### MOVE-25: Ignore unused fields with `..` when destructuring
+
+```move
+// bad
+let MyStruct { id, field_1: _, field_2: _, field_3: _ } = value;
+
+// good
+let MyStruct { id, .. } = value;
+```
+
 ## Test style
 
 ### MOVE-2: Do not prefix tests with `test_` in `_tests` modules
@@ -161,12 +322,12 @@ Owned object, updated by its owner in a second transaction:
 fun owner_can_update_item() {
     let owner = @0xA;
     let mut scenario = test_scenario::begin(owner);
-    app::create_item(b"sword".to_string(), scenario.ctx());
+    app::create_item("sword", scenario.ctx());
 
     scenario.next_tx(owner);
     let mut item = scenario.take_from_sender<Item>();
-    app::set_name(&mut item, b"great sword".to_string());
-    assert_eq!(app::name(&item), b"great sword".to_string());
+    item.set_name("great sword");
+    assert_eq!(item.name(), "great sword");
     scenario.return_to_sender(item);
 
     scenario.end();
@@ -181,11 +342,11 @@ fun non_owner_cannot_update_item() {
     let owner = @0xA;
     let attacker = @0xB;
     let mut scenario = test_scenario::begin(owner);
-    app::create_shared_item(b"shield".to_string(), scenario.ctx());
+    app::create_shared_item("shield", scenario.ctx());
 
     scenario.next_tx(attacker);
     let mut item = scenario.take_shared<Item>();
-    app::admin_update(&mut item, b"hacked".to_string(), scenario.ctx());
+    item.admin_update("hacked", scenario.ctx());
     abort
 }
 ```
@@ -200,8 +361,8 @@ fun shared_counter_increments() {
 
     scenario.next_tx(@0xB);
     let mut counter = scenario.take_shared<Counter>();
-    app::increment(&mut counter);
-    assert_eq!(app::value(&counter), 1);
+    counter.increment();
+    assert_eq!(counter.value(), 1);
     test_scenario::return_shared(counter);
 
     scenario.end();

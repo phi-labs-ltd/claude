@@ -726,7 +726,7 @@ They compile faster and prevent cyclic dependencies.
 
 Do not use statics or thread-locals where a consistent view matters for correctness.
 
-## Clippy
+## Lints
 
 ### RUST-116: Always run clippy with warnings denied
 
@@ -756,3 +756,16 @@ map_unwrap_or = "warn"
 ```
 
 In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-110).
+
+### RUST-119: Never write `unsafe` code
+
+There are no exceptions, and a `// SAFETY:` comment does not make it acceptable. Use a safe API or a well-maintained crate that wraps the unsafe part. Forbid it in `Cargo.toml`, which also stops `#[allow]` and `#[expect]` from overriding it:
+
+```toml
+[lints.rust]
+unsafe_code = "forbid"
+```
+
+In a workspace, put it under `[workspace.lints.rust]` instead (see RUST-110).
+
+`std::env::set_var` is `unsafe` since the 2024 edition, so pass configuration into the code under test rather than setting environment variables.

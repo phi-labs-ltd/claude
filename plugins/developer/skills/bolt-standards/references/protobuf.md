@@ -128,7 +128,9 @@ enum UserStatus {
 }
 ```
 
-### PROTO-23: Start enums with a zero value named `*_UNSPECIFIED` or `*_UNKNOWN`
+### PROTO-23: Start enums with a zero value named `*_UNSPECIFIED`
+
+Do not use `*_UNKNOWN` in new enums. Leave existing ones as they are, because renaming a value is a breaking change (see PROTO-42).
 
 ### PROTO-24: Give the zero value no semantic meaning
 

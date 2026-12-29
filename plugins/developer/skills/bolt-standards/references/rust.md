@@ -72,15 +72,71 @@ orders.iter().map(|o| o.clone()).filter(|o| o.is_open()).collect()
 orders.iter().filter(|o| o.is_open()).cloned().collect()
 ```
 
-## Errors and control flow
+## Errors and panics
+
+### RUST-20: Return `Result<T, E>` from any fallible function
+
+Expected failures, such as bad input, I/O or network errors, are `Err`, not panics.
+
+### RUST-21: Panic on detected programming bugs
+
+When an invariant is broken and the code cannot act on it at runtime, use `panic!` or `unreachable!` rather than an error the caller has to launder.
+
+### RUST-22: State what went wrong in panic messages
+
+Include the relevant values.
+
+```rust
+// bad
+panic!("invalid state");
+
+// good
+panic!("filled amount {filled} exceeds order size {size} for order {id}");
+```
 
 ### RUST-13: Never use `unwrap()` or `expect()` in production code
 
 Reserve them for tests and provably impossible cases.
 
+### RUST-23: Use `thiserror` for library and crate error types
+
+```rust
+#[derive(Debug, thiserror::Error)]
+pub enum MyError {
+    #[error("invalid data: {0}")]
+    InvalidData(String),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+```
+
+### RUST-24: Preserve error source chains
+
+Use `#[from]` or `#[source]` so callers can walk `err.source()`.
+
+### RUST-25: Write error messages in lowercase without trailing punctuation
+
+Use "invalid header", not "Invalid header.", because messages compose into chains.
+
+### RUST-26: Propagate with `?`, log with `inspect_err`, transform with `map_err`
+
+```rust
+let config = load_config(path)
+    .inspect_err(|e| tracing::error!(error = %e, "failed to load config"))
+    .map_err(Error::Config)?;
+```
+
+### RUST-27: Make async errors `Send + Sync + 'static`
+
+This lets them cross `.await` boundaries.
+
+### RUST-28: Test error messages with `err.to_string()` when the error is not `PartialEq`
+
+## Control flow
+
 ### RUST-3: Prefer combinators over manual matching
 
-Use `?`, `map`, `and_then` and `unwrap_or_default` where they read better than a `match` or `if let` chain. Convert between `Option` and `Result` with `.ok()`, `.ok_or()` and `.ok_or_else()`, never with a `match`.
+Use `map`, `and_then` and `unwrap_or_default` where they read better than a `match` or `if let` chain. Convert between `Option` and `Result` with `.ok()`, `.ok_or()` and `.ok_or_else()`, never with a `match`.
 
 ```rust
 // bad
@@ -105,7 +161,7 @@ The plain variants evaluate the fallback even when it is not needed.
 
 ### RUST-10: Use `let ... else` for early returns
 
-It keeps the happy path flat and readable. It discards the original error, so use `?` when the error should be propagated.
+It keeps the happy path flat and readable. It discards the original error, so use `?` when the error should be propagated (see RUST-26).
 
 ```rust
 let Ok(price) = parse_price(raw) else {
@@ -170,3 +226,78 @@ Do not write `.fold(0, |acc, x| acc + x)`.
 Use `.into_iter()` only when the collection needs to be consumed.
 
 ### RUST-19: Use `.enumerate()` instead of a manual counter
+
+## Numbers
+
+### RUST-29: Handle overflow explicitly
+
+Where arithmetic can exceed its bounds, use `checked_*`, `saturating_*`, `wrapping_*` or `overflowing_*`. Never rely on the overflow panic, which only debug builds have by default.
+
+### RUST-30: Never use `as` for narrowing casts
+
+It silently truncates. Use `TryFrom` for narrowing, such as `u64::try_from(x)?`, and `From` for lossless widening.
+
+### RUST-31: Never compare floats with `==`
+
+Compare against a tolerance.
+
+### RUST-32: Order and sort floats with `total_cmp`
+
+### RUST-33: Forbid zero with `NonZero` types
+
+Use `NonZeroUsize` and friends when zero is invalid. They also make `Option` free: `Option<NonZeroUsize>` is the size of a `usize`.
+
+### RUST-34: Bound values with `.clamp(min, max)`
+
+Use it instead of chaining `min` and `max`. It panics if `min > max`, so validate bounds that come from input or config.
+
+## Async
+
+### RUST-35: Never hold a `Mutex` or `RwLock` guard across an `.await`
+
+Drop the guard first, or use `tokio::sync::Mutex` when the lock must span awaits.
+
+### RUST-36: Run independent futures concurrently
+
+Use `join!` or `try_join!` to wait for all of them, and `select!` to race them.
+
+### RUST-37: Use only cancellation-safe futures in `select!` branches
+
+Losing the race drops the future mid-flight, along with any data it has buffered.
+
+### RUST-38: Use bounded channels
+
+`mpsc::channel(n)` gives backpressure. An unbounded channel is an OOM waiting to happen.
+
+### RUST-39: Choose the channel by communication pattern
+
+| Pattern | Channel |
+| --- | --- |
+| Queue | `mpsc` |
+| Request/response | `oneshot` |
+| Pub-sub | `broadcast` |
+| Latest value | `watch` |
+
+### RUST-40: Manage dynamic sets of spawned tasks with `JoinSet`
+
+### RUST-41: Shut down gracefully with `CancellationToken`
+
+### RUST-42: Use native `async fn` in traits
+
+It is stable since Rust 1.75. Use `#[async_trait]` only when `dyn` dispatch is needed.
+
+Exception: `async fn` in a trait cannot promise a `Send` future, so in a public trait spell out the return type to satisfy RUST-43.
+
+```rust
+pub trait PriceSource {
+    fn price(&self, pair: &Pair) -> impl Future<Output = Result<Price, Error>> + Send;
+}
+```
+
+### RUST-43: Make public async types and futures `Send`
+
+This lets them work with multi-threaded runtimes.
+
+### RUST-44: Yield in long-running async loops
+
+Add `yield_now().await` points so that other tasks are scheduled fairly.

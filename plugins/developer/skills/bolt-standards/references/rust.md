@@ -12,7 +12,9 @@ Implement the standard trait rather than a free function or inherent method, so 
 | Fallible | `impl TryFrom<A> for B` |
 | Cheap reference | `impl AsRef<T>` or `impl Deref` |
 | To a display string | `impl Display` |
-| From a string | `impl FromStr` |
+| From a string | `impl FromStr`, which enables `.parse()` |
+
+Never implement `Into` or `TryInto`: implementing `From` or `TryFrom` provides them for free.
 
 ```rust
 // bad
@@ -27,6 +29,136 @@ Exception: the orphan rule blocks the impl because both types are foreign.
 ### RUST-5: Implement `Default` for default values
 
 Use `impl Default` (or derive it), not a constructor such as `fn empty()`.
+
+### RUST-57: Parse, don't validate
+
+Convert unvalidated input into a validated type at the boundary, so the rest of the code cannot hold bad data.
+
+```rust
+// bad
+fn send(to: &str) -> Result<(), Error> {
+    validate_email(to)?;
+    ...
+}
+
+// good
+let to: Email = raw.parse()?;
+
+fn send(to: &Email) -> Result<(), Error> { ... }
+```
+
+## API design
+
+### RUST-58: Accept flexible parameters at API boundaries
+
+Prefer `impl AsRef<Path>`, `impl Iterator<Item = T>`, `impl Read` or `impl Write` to concrete types. Use `impl Into<String>` only when the function needs to own the string, otherwise borrow (see RUST-7).
+
+### RUST-59: Use a builder for complex construction
+
+Setters are infallible and `#[must_use]`. Validate once, in `.build() -> Result<T, E>`.
+
+### RUST-60: Mark `#[must_use]` where ignoring the result is likely a bug
+
+This applies to both functions and types.
+
+### RUST-61: Derive the standard traits on public types
+
+Every public type implements `Debug`. Also derive `Clone` and `PartialEq`, and `Eq`, `Hash` and `Default` where sensible.
+
+### RUST-62: Redact sensitive fields in `Debug`
+
+A derived `Debug` prints every field, so implement it by hand or wrap the field in a redacting type (see RUST-95).
+
+### RUST-63: Implement `Display` for user-readable types
+
+### RUST-64: Mark public types that may grow `#[non_exhaustive]`
+
+This applies to enums and structs.
+
+### RUST-65: Seal traits that must not be implemented externally
+
+### RUST-66: Expose each public item through one canonical path
+
+Re-export the public surface with `pub use` at the crate root, and keep the modules behind it private.
+
+## Dispatch
+
+### RUST-67: Default to static dispatch
+
+Use `impl Trait` or `<T: Trait>`, which has no runtime cost. Use `Box<dyn Trait>` or `Arc<dyn Trait>` only when runtime polymorphism is required: heterogeneous collections, plugin architectures, or stable public API boundaries.
+
+### RUST-68: Prefer `&dyn Trait` over `Box<dyn Trait>` when ownership is not needed
+
+### RUST-69: Share trait objects across threads as `Arc<dyn Trait + Send + Sync>`
+
+### RUST-70: Do not box prematurely inside structs
+
+Use generics internally, and box only at public API boundaries.
+
+### RUST-71: Keep traits used as `dyn` object-safe
+
+- Methods take `&self`, `&mut self` or `self`.
+- Methods are not generic, not `async`, and do not return `Self` or `impl Trait`.
+- The trait does not require `Self: Sized`. Put `where Self: Sized` on a single method to exclude it from the trait object instead.
+
+## Naming
+
+### RUST-72: Use the standard casing
+
+| Item | Casing |
+| --- | --- |
+| Types, traits, variants | `UpperCamelCase` |
+| Functions, methods, modules | `snake_case` |
+| Constants, statics | `SCREAMING_SNAKE_CASE` |
+
+### RUST-73: Name conversion methods by cost and ownership
+
+When no standard trait fits (see RUST-1), use these prefixes:
+
+| Prefix | Meaning | Example |
+| --- | --- | --- |
+| `as_` | Free, borrow to borrow | `as_str` |
+| `to_` | Expensive or allocating | `to_string` |
+| `into_` | Consumes and transfers ownership | `into_bytes` |
+
+### RUST-74: Do not prefix getters with `get_`
+
+Use `fn len(&self)`, not `fn get_len(&self)`.
+
+### RUST-75: Name booleans as predicates
+
+Start with `is_`, `has_`, `can_` or `should_`.
+
+### RUST-76: Use the standard iterator names
+
+Name the methods `iter()`, `iter_mut()` and `into_iter()`. Name an iterator type after the method that returns it, such as `Windows` from `windows()`.
+
+### RUST-77: Treat acronyms as words
+
+Use `HttpServer` and `parse_json`, not `HTTPServer`.
+
+### RUST-78: Keep identifiers to two compound words or fewer
+
+### RUST-79: Avoid weasel words in names
+
+`Manager`, `Service`, `Factory` and `Util` say nothing about what a type does. Names generated from Protobuf services are exempt.
+
+## Serde
+
+### RUST-80: Choose the enum representation deliberately
+
+It is a wire-format commitment.
+
+| Representation | Attribute |
+| --- | --- |
+| Externally tagged | None (default) |
+| Internally tagged | `#[serde(tag = "type")]` |
+| Adjacently tagged | `#[serde(tag = "type", content = "data")]` |
+| Untagged | `#[serde(untagged)]` |
+
+### RUST-81: Match external naming with `rename_all`
+
+Use `#[serde(rename_all = "camelCase")]` rather than renaming the fields.
 
 ## Comments
 
@@ -122,10 +254,15 @@ Use "invalid header", not "Invalid header.", because messages compose into chain
 
 ### RUST-26: Propagate with `?`, log with `inspect_err`, transform with `map_err`
 
+Use `inspect_err` where the error is handled rather than propagated, so it is logged only once (see RUST-94).
+
 ```rust
-let config = load_config(path)
-    .inspect_err(|e| tracing::error!(error = %e, "failed to load config"))
-    .map_err(Error::Config)?;
+let config = load_config(path).map_err(Error::Config)?;
+
+let cached = cache
+    .read(key)
+    .inspect_err(|e| tracing::warn!(error = %e, "cache read failed, recomputing"))
+    .ok();
 ```
 
 ### RUST-27: Make async errors `Send + Sync + 'static`
@@ -384,3 +521,132 @@ redundant_clone = "warn"
 needless_collect = "warn"
 map_unwrap_or = "warn"
 ```
+
+In a workspace, put them under `[workspace.lints.clippy]` instead (see RUST-100).
+
+## Testing
+
+### RUST-82: Structure tests as Arrange, Act, Assert
+
+### RUST-83: Group tests in `mod` blocks named after the unit under test
+
+```rust
+#[cfg(test)]
+mod tests {
+    mod process {
+        #[test]
+        fn rejects_empty_input() { ... }
+    }
+}
+```
+
+### RUST-84: Keep unit tests in the same module as the code
+
+They can reach private functions there. Focus them on edge cases and errors.
+
+### RUST-85: Put integration tests in `tests/`
+
+They use only the public API, and may depend on external state.
+
+### RUST-86: Use the right test tool
+
+| Purpose | Tool |
+| --- | --- |
+| Async tests | `#[tokio::test]` |
+| Property-based tests of parsers and invariants | `proptest` |
+| Exhaustive tests of lock-free or concurrent code | `loom` |
+| Benchmarks | `criterion` |
+
+### RUST-87: Depend on traits where a mock is needed
+
+Take the trait rather than the concrete type. `mockall` can generate the mock.
+
+### RUST-88: Test meaningful behaviour
+
+Never write tautological tests that restate the definition of the code under test.
+
+### RUST-89: Give every assertion a failure message
+
+`assert!` and `assert_eq!` should describe the actual and expected state.
+
+```rust
+assert_eq!(book.depth(), 2, "expected both orders to rest in the book: {book:?}");
+```
+
+## Logging
+
+### RUST-90: Use `tracing` for production diagnostics
+
+Never use `println!` or `eprintln!`.
+
+### RUST-91: Record structured fields, not interpolated strings
+
+Structured events can be filtered and parsed by machines.
+
+```rust
+// bad
+tracing::warn!("login failed for {id}");
+
+// good
+tracing::warn!(user_id = %id, "login failed");
+```
+
+### RUST-92: Attach context with `#[tracing::instrument]` or spans
+
+Do this for async tasks and request handlers.
+
+### RUST-93: Log at info and error level through `#[instrument]`
+
+Avoid explicit `tracing::info!` and `tracing::error!` calls. Explicit `warn!` and `debug!` calls are fine. A bare `#[instrument]` only opens a span, so add `ret` to log the return value at info level, or `err` to log a returned error at error level.
+
+```rust
+#[tracing::instrument(skip_all, fields(order_id = %order.id), ret, err(Debug))]
+async fn submit(order: Order) -> Result<Receipt, Error> { ... }
+```
+
+### RUST-94: Log each error exactly once, with its full source chain
+
+Log it at the level where it is handled. With `#[instrument]`, put `err` only on that outermost function, because each nested `err` logs the error again. Use `err(Debug)`, because plain `err` prints only the top-level message.
+
+### RUST-95: Never log secrets or PII
+
+Redact them, for example with the `secrecy` crate. `#[instrument]` records every argument by default, so use `skip_all` and list the safe ones in `fields(...)`. Leave out `ret` when the return value is sensitive.
+
+## Project structure
+
+### RUST-96: Keep `main.rs` minimal
+
+It parses arguments and calls into `lib.rs`, where the testable logic lives.
+
+### RUST-97: Put multiple binaries in `src/bin/`
+
+### RUST-98: Organize modules by feature or domain, not by kind
+
+Use `network/`, not `structs/` and `traits/`.
+
+### RUST-99: Restrict visibility deliberately
+
+Use `pub(crate)` for internal APIs and `pub(super)` for parent-only items.
+
+### RUST-100: Use a workspace for multi-crate repos
+
+Put the crates in a flat `crates/` directory. Centralize versions in `[workspace.dependencies]` and lints in `[workspace.lints]`. Each crate opts into the lints:
+
+```toml
+[lints]
+workspace = true
+```
+
+### RUST-101: Prefer more, smaller crates
+
+They compile faster and prevent cyclic dependencies.
+
+### RUST-102: Declare `rust-version` and verify it in CI
+
+### RUST-103: Use the latest stable edition for new crates
+
+### RUST-104: Keep `build.rs` minimal, deterministic and idempotent
+
+### RUST-105: Avoid global state in libraries
+
+Do not use statics or thread-locals where a consistent view matters for correctness.

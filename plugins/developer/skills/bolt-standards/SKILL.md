@@ -40,7 +40,7 @@ IDs get quoted in PRs and tickets, so an ID must always mean the same rule:
 
 ## Reviewing code
 
-Report each violation as the rule ID and title, the file and line, and the fix. For example: `PROTO-2 (Match the directory to the package): acme/user/user.proto:3, move it to acme/user/v1/`. Keep anything not backed by a written rule separate, labelled as a suggestion.
+Report each violation as the rule ID and title, the file and line, and the fix. For example: `PROTO-2 (Match the directory to the package): acme/shop/user/user.proto:3, move it to acme/shop/user/v1/`. Keep anything not backed by a written rule separate, labelled as a suggestion.
 
 ## Adding or changing a rule
 

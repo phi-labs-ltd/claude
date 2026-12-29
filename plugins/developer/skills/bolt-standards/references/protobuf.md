@@ -8,7 +8,7 @@ GEN-1 does not apply to Protobuf: comments are mandatory here (see PROTO-56). Mo
 
 ### PROTO-2: Match the directory to the package
 
-`acme.user.v1` lives in `acme/user/v1/`, for example `acme/user/v1/user.proto`. This also keeps files of the same package in the same directory.
+`acme.shop.user.v1` lives in `acme/shop/user/v1/`, for example `acme/shop/user/v1/user.proto`. This also keeps files of the same package in the same directory.
 
 ### PROTO-3: Keep files focused
 
@@ -45,12 +45,12 @@ Follow `company.product.domain.version`.
 ```proto
 syntax = "proto3";
 
-package acme.user.v1;
+package acme.shop.user.v1;
 ```
 
 ### PROTO-9: Always include a version suffix
 
-Pre-release versions count too, for example `acme.billing.v2alpha1`.
+Pre-release versions count too, for example `acme.shop.billing.v2alpha1`.
 
 ### PROTO-10: Avoid language keywords in package names
 

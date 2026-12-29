@@ -8,7 +8,10 @@ Make code self-documenting through naming and structure. A comment earns its pla
 
 Do not add comments that narrate the current change ("now handles X") or label sections (`// helpers`).
 
-Exception: this rule does not apply to Protobuf, where comments are mandatory (see PROTO-56).
+Exceptions:
+
+- Protobuf, where comments are mandatory (see PROTO-56).
+- NatSpec on `external` and `public` Solidity functions, which ends up in the ABI documentation and block explorers.
 
 ### GEN-2: Do not keep commented-out code
 

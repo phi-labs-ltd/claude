@@ -1,5 +1,7 @@
 # Solidity
 
+GEN-1 does not apply to NatSpec on `external` and `public` functions. It still applies to every other comment.
+
 ## Patterns
 
 ### SOL-1: Use the chain's established patterns
@@ -53,6 +55,17 @@ contract SecureVault {
 ### SOL-4: Restrict privileged functions with access modifiers
 
 Without one, anyone can call the function. This includes `_authorizeUpgrade` in UUPS contracts.
+
+### SOL-7: Add `nonReentrant` to functions that make external calls
+
+Use OpenZeppelin's `ReentrancyGuard` in addition to SOL-3, not instead of it. Checks-effects-interactions in one function does not stop the callee from entering another function that shares the same state, so guard those functions too.
+
+The guard only covers its own contract and does not protect `view` functions, which other contracts may read mid-update.
+
+```solidity
+function withdraw(uint256 amount) external nonReentrant { ... }
+function transferBalance(address to, uint256 amount) external nonReentrant { ... }
+```
 
 ## Compiler limits
 

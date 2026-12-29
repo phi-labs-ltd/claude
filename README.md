@@ -7,7 +7,7 @@ Claude Code plugins by and for Phi Labs Ltd.
 | Plugin | Ships | Description |
 | --- | --- | --- |
 | [`personalities`](./plugins/personalities) | Output styles | Different voices for Claude. Currently: **Crypto Bro**. |
-| [`developer`](./plugins/developer) | Agents, skills | Developer tooling. Currently: the **`second-set-of-eyes`** review agent, the **`karpathy`** engineering-discipline skill, and the **`FormalSpecification`** Quint-spec skill. |
+| [`developer`](./plugins/developer) | Agents, skills | Developer tooling. Currently: the **`second-set-of-eyes`** review agent and the **`karpathy`** engineering-discipline skill. |
 | [`bolt-theme`](./plugins/bolt-theme) | Theme | A dark color theme with Bolt Liquidity's signature yellow accent. |
 | [`liquidity-team`](./plugins/liquidity-team) | Skills | Tooling for the liquidity team. |
 
@@ -45,7 +45,6 @@ Pick a voice with `/config` → **Output style** → **personalities:crypto-bro*
 #### Skills
 
 - **`karpathy`** — an engineering-discipline skill (think before coding, simplicity first, surgical changes, goal-driven execution). Loads automatically on non-trivial code tasks.
-- **`formal-specification`** — a skill that guides a three-phase workflow for producing a Quint spec: draft the model, negotiate invariants collaboratively, then write comprehensive deterministic tests. Includes a Quint syntax cheatsheet, house-style guide, invariant-pattern catalogue, and `quint-connect` trace-replay integration notes. It loads directly when you ask to "formalize" or "convert this into a spec".
 
 ### `bolt-theme`
 

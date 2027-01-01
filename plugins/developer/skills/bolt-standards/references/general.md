@@ -34,12 +34,14 @@ Where the language has a standard trait, interface or construct for the job, use
 
 ### GEN-26: Do not write one-line functions
 
-Write the expression where it is used. A function whose body is one line makes the reader jump to it to learn something the call site could have said itself. This also applies to test helpers, and to a helper with several callers.
+Write the expression where it is used. A function whose body is one line after formatting makes the reader jump to it to learn something the call site could have said itself. This also applies to test helpers, and to a helper with several callers.
 
-Exceptions, where there is nothing to inline into:
+Exceptions, where there is nowhere to inline it:
 
-- A method that a trait or interface requires.
-- A function that is part of the public API, such as a getter.
+- A method that a trait, interface or base class requires.
+- A function that a language, framework or tool calls or requires by name, such as a test, `main`, a Move `init` or a serde `default`.
+- A function that other crates or packages call.
+- An accessor for a field the caller cannot reach, such as a Move getter.
 
 ```rust
 // bad

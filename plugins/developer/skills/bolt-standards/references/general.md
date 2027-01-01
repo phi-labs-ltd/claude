@@ -32,6 +32,29 @@ Create a Linear ticket for the follow-up work instead, and link it and the PR to
 
 Where the language has a standard trait, interface or construct for the job, use it instead of a bespoke equivalent. Readers already know how the standard one behaves.
 
+### GEN-26: Do not write one-line functions
+
+Write the expression where it is used. A function whose body is one line after formatting makes the reader jump to it to learn something the call site could have said itself. This also applies to test helpers, and to a helper with several callers.
+
+Exceptions, where there is nowhere to inline it:
+
+- A method that a trait, interface or base class requires.
+- A function that a language, framework or tool calls or requires by name, such as a test, `main`, a Move `init` or a serde `default`.
+- A function that other crates or packages call.
+- An accessor for a field the caller cannot reach, such as a Move getter.
+
+```rust
+// bad
+fn environment() -> Arc<dyn Environment> {
+    Arc::new(Custom::sample())
+}
+
+let environment = environment();
+
+// good
+let environment: Arc<dyn Environment> = Arc::new(Custom::sample());
+```
+
 ### GEN-5: Do not write change-detector tests
 
 A test must not recompute its expected value with the same formula, constants or private fields as the code under test. If the production line is `x * factor / 10000`, then `assert_eq!(out, x * factor / 10000)` catches nothing and breaks on every refactor. Do one of these instead:

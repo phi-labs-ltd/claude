@@ -718,7 +718,7 @@ They use only the public API, and may depend on external state.
 
 Here the public API is every item of the code under test that has a visibility modifier: `pub`, `pub(crate)` or `pub(super)`. A test never calls a private function of the code under test or reads one of its private fields, even though a test in the same module can. Tests of private items break on every refactor, even when the behaviour is unchanged.
 
-Helpers that belong to the test itself, such as a private `fn setup()`, are fine.
+Helpers that belong to the test itself, such as a private `fn setup()`, are fine (GEN-26 still applies).
 
 Do not add a visibility modifier to an item in place just to test it (see RUST-17). If a private function is too hard to exercise from outside, it is a unit of its own: move it into its own module or type with a public API, and test it there.
 
